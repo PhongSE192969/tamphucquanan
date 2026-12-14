@@ -30,6 +30,7 @@ import {
   ShieldCheck,
   Search,
   ArrowRight,
+  X,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -176,10 +177,11 @@ export default function CustomerOrderPage() {
   }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, loadMenuAndSession]);
 
   const filteredItems = useMemo(() => {
-    const query = searchQuery.trim().toLocaleLowerCase('vi');
+    const normalize = (value) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+    const query = normalize(searchQuery.trim());
     return menuData.items.filter((item) =>
       (selectedCategory === 'ALL' || item.categoryId === selectedCategory) &&
-      (!query || `${item.nameVi} ${item.descriptionVi || ''}`.toLocaleLowerCase('vi').includes(query))
+      (!query || normalize(`${item.nameVi} ${item.descriptionVi || ''}`).includes(query))
     );
   }, [menuData.items, selectedCategory, searchQuery]);
 
@@ -526,8 +528,28 @@ export default function CustomerOrderPage() {
             </div>
             <div className="welcome-art" aria-hidden="true"><Utensils /><span>Mời bạn<br />dùng bữa</span></div>
           </section>
-          <div className="menu-heading"><div><span className="eyebrow">THỰC ĐƠN TẠI BÀN</span><h2>Hôm nay ăn gì?</h2></div>
-            <label className="menu-search"><Search size={18} /><span className="sr-only">Tìm món ăn</span><input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm món bạn thích…" /></label>
+          <div className="menu-heading">
+            <div>
+              <span className="eyebrow">THỰC ĐƠN TẠI BÀN</span>
+              <h2>Hôm nay ăn gì?</h2>
+            </div>
+            <div className="menu-search" role="search" aria-label="Tìm trong thực đơn">
+              <Search size={18} aria-hidden="true" />
+              <label htmlFor="menu-search" className="sr-only">Tìm món ăn</label>
+              <input
+                id="menu-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm món bạn thích…"
+                aria-describedby="menu-result-count"
+              />
+              {searchQuery && (
+                <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => setSearchQuery('')}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
           {/* Bộ lọc danh mục */}
           <div className="category-list flex gap-2 overflow-x-auto pb-1">
@@ -559,8 +581,19 @@ export default function CustomerOrderPage() {
           </div>
 
           {/* Danh sách món ăn */}
+          <p id="menu-result-count" className="menu-result-count" role="status" aria-live="polite">
+            {filteredItems.length} món {selectedCategory === 'ALL' ? 'trong thực đơn' : 'trong danh mục'}
+            {searchQuery.trim() && ` · Kết quả cho “${searchQuery.trim()}”`}
+          </p>
           <div id="menu-list" className="menu-grid">
-            {filteredItems.length === 0 && <div className="menu-empty"><Search size={32} /><h3>Chưa tìm thấy món phù hợp</h3><p>Thử tên món khác hoặc xem toàn bộ thực đơn.</p><button onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); }}>Xem tất cả món</button></div>}
+            {filteredItems.length === 0 && (
+              <div className="menu-empty">
+                <Search size={32} aria-hidden="true" />
+                <h3>Chưa tìm thấy món phù hợp</h3>
+                <p>Thử tên món khác hoặc xem toàn bộ thực đơn.</p>
+                <button onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); }}>Xem tất cả món</button>
+              </div>
+            )}
             {filteredItems.map((item) => {
               const isAvailable = item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE;
               const inCart = cart.find((c) => c.menuItemId === item.id);
@@ -569,7 +602,7 @@ export default function CustomerOrderPage() {
                 <div
                   key={item.id}
                   className={`menu-card bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex gap-3 ${
-                    !isAvailable ? 'opacity-65 bg-slate-50' : ''
+                    !isAvailable ? 'menu-card-unavailable bg-slate-50' : ''
                   }`}
                 >
                   <img
@@ -616,7 +649,7 @@ export default function CustomerOrderPage() {
                           >
                             <Minus className="w-3.5 h-3.5" />
                           </button>
-                          <span className="font-bold text-sm w-5 text-center">
+                          <span className="quantity-value font-bold text-sm w-5 text-center" aria-live="polite">
                             {inCart.quantity}
                           </span>
                           <button
@@ -631,6 +664,7 @@ export default function CustomerOrderPage() {
                       ) : (
                         <button
                           onClick={() => addToCart(item)}
+                          aria-label={`Chọn món ${item.nameVi}`}
                           disabled={isBillLocked}
                           className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center gap-1"
                         >
@@ -663,12 +697,31 @@ export default function CustomerOrderPage() {
 
               <div className="space-y-2.5">
                 {cart.map((c) => (
-                  <div key={c.menuItemId} className="text-xs space-y-1 bg-slate-50 p-2.5 rounded-lg">
+                  <div key={c.menuItemId} className="cart-item text-xs space-y-1 bg-slate-50 p-2.5 rounded-lg">
                     <div className="flex items-center justify-between font-semibold text-slate-800">
-                      <span>
-                        {c.nameVi} x {c.quantity}
-                      </span>
-                      <span>{formatVnd(c.priceVnd * c.quantity)}</span>
+                      <div>
+                        <h4>{c.nameVi}</h4>
+                        <p className="cart-unit-price">Đơn giá: {formatVnd(c.priceVnd)}</p>
+                      </div>
+                      <span className="cart-line-total">{formatVnd(c.priceVnd * c.quantity)}</span>
+                    </div>
+                    <div className="cart-item-controls">
+                      <span className="text-slate-500">Số lượng</span>
+                      <div className="quantity-control" role="group" aria-label={`Số lượng ${c.nameVi} trong giỏ`}>
+                        <button
+                          type="button"
+                          aria-label={`Giảm ${c.nameVi} trong giỏ`}
+                          disabled={submitting}
+                          onClick={() => updateCartQty(c.menuItemId, -1)}
+                        ><Minus size={16} aria-hidden="true" /></button>
+                        <output aria-live="polite">{c.quantity}</output>
+                        <button
+                          type="button"
+                          aria-label={`Tăng ${c.nameVi} trong giỏ`}
+                          disabled={submitting || isBillLocked}
+                          onClick={() => updateCartQty(c.menuItemId, 1)}
+                        ><Plus size={16} aria-hidden="true" /></button>
+                      </div>
                     </div>
                     <input
                       type="text"
@@ -690,6 +743,10 @@ export default function CustomerOrderPage() {
                 onChange={(e) => setOrderNote(e.target.value)}
                 className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg"
               />
+
+              <p className="cart-review-hint"><ChefHat size={16} aria-hidden="true" />
+                Kiểm tra món và ghi chú trước khi gửi. Bếp sẽ nhận đơn sau bước này.
+              </p>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-200">
                 <div>

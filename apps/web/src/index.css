@@ -45,7 +45,7 @@
 .menu-search { display: flex; align-items: center; gap: 10px; background: white; border: 1px solid #dfe3d8; border-radius: 14px; padding: 0 14px; width: 320px; color: #72806b; }
 .menu-search input { width: 100%; border: 0; background: transparent; outline-offset: 1px; }
 .category-list { padding: 8px 0 14px; scrollbar-width: thin; }
-.category-list button { padding: 10px 20px; font-size: 13px; border: 1px solid #dde1d5; }
+.category-list button { flex: 0 0 auto; padding: 10px 20px; font-size: 13px; border: 1px solid #dde1d5; }
 .category-list button[aria-pressed=true] { background: #304b37; border-color: #304b37; color: white; }
 .menu-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 20px; scroll-margin-top: 90px; }
 .customer-page .menu-card { display: flex; flex-direction: column; gap: 16px; padding: 12px; border-radius: 20px; border-color: #e5e6db; box-shadow: 0 5px 16px #304b3704; overflow: hidden; }
@@ -142,7 +142,6 @@
 .payment-panel > .grid button[aria-pressed=true] { border-color: #304b37; background: #f0f3e9; color: #304b37; }
 .payment-panel > .grid button { transition: border-color .2s; }
 .payment-panel > .grid button svg { color: #536b42; }
-.payment-panel .flex.justify-between > span:last-child { flex-shrink: 0; }
 .payment-panel .text-xs { line-height: 1.65; }
 .payment-panel img { max-width: 100%; height: auto; aspect-ratio: 1; }
 .payment-panel .grid-cols-3 > div { overflow-wrap: anywhere; }
@@ -174,3 +173,28 @@
 }
 .bill-summary .flex.justify-between > span:last-child { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .restaurant-header > div:first-child > div:last-child { flex-shrink: 0; min-width: 76px; }
+/* Menu discovery and cart review */
+.menu-search { padding-right: 6px; }
+.menu-search > svg { flex-shrink: 0; }
+.menu-search button { display: flex; align-items: center; justify-content: center; width: 44px; flex-shrink: 0; color: #63715b; border-radius: 10px; }
+.menu-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+.menu-result-count { color: #69745f; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.menu-card-unavailable > img { filter: saturate(.45); }
+.menu-card .quantity-value { width: auto; min-width: 24px; font-variant-numeric: tabular-nums; }
+.customer-page .cart-item { padding: 18px; background: #f7f8f2; border: 1px solid #e6e9dd; border-radius: 16px; }
+.cart-item h4 { font-size: 14px; line-height: 1.5; }
+.cart-unit-price { color: #69745f; font-size: 12px; font-weight: 400; margin-top: 4px; }
+.cart-line-total { white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
+.cart-item-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+.quantity-control { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #dce3d2; border-radius: 12px; background: white; padding: 2px; }
+.quantity-control button { display: flex; align-items: center; justify-content: center; width: 44px; border-radius: 9px; color: #304b37; }
+.quantity-control button:last-child { background: #eef2e6; }
+.quantity-control output { min-width: 32px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cart-review-hint { display: flex; align-items: flex-start; gap: 8px; padding: 12px; background: #f1f4e9; border-radius: 12px; font-size: 12px; line-height: 1.7; color: #596b4d; }
+.cart-review-hint svg { flex-shrink: 0; margin-top: 2px; }
+@media (max-width: 639px) {
+  .customer-page .cart-item { padding: 14px; }
+  .cart-review > div:first-child { flex-wrap: wrap; gap: 4px; }
+  .cart-review > div:last-child { flex-wrap: wrap; gap: 12px; }
+  .cart-review > div:last-child > button { flex-grow: 1; }
+}
