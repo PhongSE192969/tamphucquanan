@@ -217,3 +217,46 @@
   .cash-declaration-status .grid-cols-3 { grid-template-columns: 1fr; text-align: left; }
   .cash-declaration-status .grid-cols-3 > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 }
+/* A direct sign-in path on phones, with the restaurant story alongside on desktop. */
+.login-story h1 > span { display: block; }
+.login-story-seal { width: 148px; height: 148px; border: 1px solid #d4dec65c; outline: 1px solid #d4dec625; outline-offset: 8px; border-radius: 50%; margin: 42px auto; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; color: #dbe4cc; transform: rotate(-8deg); background: #ffffff04; }
+.login-story-seal svg { width: 30px; height: 30px; margin-bottom: 6px; color: #e8c98d; }
+.login-story-seal span { font-size: 10px; letter-spacing: .08em; }
+.login-mobile-brand { display: none; }
+.login-form form button[type=submit] { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.demo-accounts summary { display: flex; align-items: center; gap: 10px; padding: 12px 0; min-height: 56px; font-size: 13px; font-weight: 650; color: #536348; cursor: pointer; list-style: none; border-radius: 10px; }
+.demo-accounts summary::-webkit-details-marker { display: none; }
+.demo-accounts summary > span { flex: 1; }
+.demo-accounts summary small { display: block; font-size: 11px; font-weight: 400; color: #75816b; margin-top: 3px; }
+.demo-accounts summary:focus-visible { outline: 3px solid #b47930; outline-offset: 4px; }
+.demo-accounts[open] .demo-chevron { transform: rotate(180deg); }
+.demo-description { font-size: 12px; color: #6c775f; line-height: 1.7; margin-bottom: 12px; }
+.demo-accounts > div > button { padding: 12px; }
+.demo-accounts > div > button[aria-pressed=true] { border-color: #90a57a; background: #f0f4e9; color: #304b37; }
+@media (min-width: 768px) {
+  .login-form { display: flex; flex-direction: column; justify-content: center; }
+  .login-form > div:has(.eyebrow) { margin-top: 0; }
+}
+@media (max-width: 767px) {
+  .login-form { order: 0; padding: 28px 24px; }
+  .login-story { order: 1; padding: 28px 24px; }
+  .login-mobile-brand { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid #edf0e6; color: #304b37; letter-spacing: .08em; font-size: 15px; font-weight: 750; }
+  .login-mobile-brand > span { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; background: #f1f4e9; border: 1px solid #e4e9da; border-radius: 14px; }
+  .login-mobile-brand small { display: block; font-size: 8px; font-weight: 600; color: #748466; letter-spacing: .2em; margin-top: 3px; }
+  .login-story h1 { font-size: 30px; }
+  .login-story-seal { display: none; }
+  .login-story > .space-y-4 > .inline-flex { display: none; }
+  .login-story > .space-y-3 { margin-top: 24px; }
+}
+@media (max-width: 639px) {
+  .restaurant-header > div:first-child { align-items: flex-start; gap: 12px; }
+  .restaurant-header > div:first-child > div:first-child > div { align-items: flex-start; }
+  .restaurant-header > div:first-child > div:first-child svg { flex-shrink: 0; margin-top: 3px; }
+  .restaurant-header h1 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font-size: 20px; line-height: 1.25; font-weight: 500; }
+  .restaurant-header > div:first-child > div:first-child > p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.6; margin-top: 8px; }
+}
+@media (max-width: 359px) {
+  .login-form, .login-story { padding: 24px 20px; }
+  .login-story .grid-cols-2 { grid-template-columns: 1fr; }
+  .restaurant-header h1 { font-size: 18px; }
+}

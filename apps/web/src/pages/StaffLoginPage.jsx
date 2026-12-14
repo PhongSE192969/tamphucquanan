@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Utensils, Lock, User, QrCode, ShieldCheck, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Utensils, Lock, User, QrCode, ShieldCheck, ArrowRight, Eye, EyeOff, ChevronDown, LoaderCircle } from 'lucide-react';
 import { ROLE_LABELS_VI } from '@qr-restaurant/shared';
 import { apiRequest, setStoredStaffAuth } from '../api/client.js';
 
@@ -25,6 +25,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
     setError('');
     setLoading(true);
     try {
@@ -49,7 +50,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
   };
 
   return (
-    <div className="login-page min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 flex items-center justify-center p-4">
+    <main className="login-page min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 flex items-center justify-center p-4">
       <div className="login-shell max-w-4xl w-full grid md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
         {/* Cột trái: Giới thiệu hệ thống & Truy cập nhanh QR Khách hàng */}
         <div className="login-story bg-gradient-to-br from-amber-700 to-orange-800 text-white p-8 flex flex-col justify-between">
@@ -59,12 +60,17 @@ export default function StaffLoginPage({ onLoginSuccess }) {
               <span>TÂM PHÚC · SMART RESTAURANT</span>
             </div>
             <h1 className="text-2xl font-extrabold leading-tight">
-              Trọn vị bữa ăn.
-              Vẹn toàn phục vụ.
+              <span>Trọn vị bữa ăn.</span>
+              <span>Vẹn toàn phục vụ.</span>
             </h1>
             <p className="text-xs text-amber-100 leading-relaxed">
               Từ món ngon trên bàn đến từng ca làm việc, mọi trải nghiệm đều được kết nối trong một không gian vận hành thuận tiện và minh bạch.
             </p>
+            <div className="login-story-seal" aria-hidden="true">
+              <Utensils />
+              <span>Từ tâm phục vụ</span>
+              <span>Trọn vẹn mỗi ngày</span>
+            </div>
           </div>
 
           <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
@@ -98,6 +104,10 @@ export default function StaffLoginPage({ onLoginSuccess }) {
 
         {/* Cột phải: Form đăng nhập nhân viên */}
         <div className="login-form p-8 space-y-5">
+          <div className="login-mobile-brand" aria-hidden="true">
+            <span><Utensils size={20} /></span>
+            <div>TÂM PHÚC<small>SMART RESTAURANT</small></div>
+          </div>
           <div>
             <span className="eyebrow">KHÔNG GIAN NHÂN VIÊN</span>
             <h2 className="text-xl font-extrabold text-slate-900">
@@ -114,7 +124,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4" aria-busy={loading}>
             <div>
               <label htmlFor="staff-username" className="block text-xs font-bold text-slate-700 mb-1">
                 Tên đăng nhập
@@ -123,6 +133,8 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                 <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
                   id="staff-username"
+                  name="username"
+                  disabled={loading}
                   autoComplete="username"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -144,6 +156,8 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                 <input
                   id="staff-password"
+                  name="password"
+                  disabled={loading}
                   autoComplete="current-password"
                   type={showPassword ? "text" : "password"}
                   value={password}
@@ -152,7 +166,15 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                   placeholder="Nhập mật khẩu..."
                   required
                 />
-                <button type="button" className="password-toggle" aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
             </div>
 
@@ -161,21 +183,26 @@ export default function StaffLoginPage({ onLoginSuccess }) {
               disabled={loading}
               className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md transition"
             >
+              {loading ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}
               {loading ? 'Đang xác thực...' : 'Đăng nhập hệ thống'}
             </button>
           </form>
 
           {/* Chọn nhanh tài khoản mẫu kiểm thử theo từng vai trò */}
-          <div className="pt-4 border-t border-slate-100 space-y-2">
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+          <details className="demo-accounts pt-4 border-t border-slate-100 space-y-2">
+            <summary>
               <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-              Chọn nhanh tài khoản mẫu kiểm thử (4 Vai trò):
-            </div>
+              <span>Trải nghiệm tài khoản mẫu<small>4 vai trò vận hành</small></span>
+              <ChevronDown size={16} className="demo-chevron" aria-hidden="true" />
+            </summary>
+            <p className="demo-description">Chọn vai trò để điền thông tin đăng nhập mẫu.</p>
             <div className="space-y-1.5">
               {DEMO_ACCOUNTS.map((acc) => (
                 <button
                   key={acc.username}
                   type="button"
+                  disabled={loading}
+                  aria-pressed={username === acc.username}
                   onClick={() => quickFill(acc)}
                   className={`w-full text-left p-2.5 rounded-xl border text-xs transition flex items-center justify-between ${
                     username === acc.username
@@ -194,9 +221,9 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                 </button>
               ))}
             </div>
-          </div>
+          </details>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
