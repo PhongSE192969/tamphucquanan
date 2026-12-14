@@ -133,3 +133,44 @@
 @media (prefers-reduced-motion: reduce) {
   .customer-page *, .login-page * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+.customer-page .checkout-section { max-width: 1060px; }
+.bill-summary, .payment-panel { border-color: #e1e5d9; padding: 24px; box-shadow: 0 8px 24px #304b3705; }
+.bill-summary h2 { font-size: 17px; line-height: 1.5; }
+.bill-summary > div:first-child { flex-wrap: wrap; gap: 12px; }
+.bill-summary .space-y-1\.5 { font-size: 14px; line-height: 1.8; }
+.payment-panel h3 { font-size: 18px; }
+.payment-panel > .grid button[aria-pressed=true] { border-color: #304b37; background: #f0f3e9; color: #304b37; }
+.payment-panel > .grid button { transition: border-color .2s; }
+.payment-panel > .grid button svg { color: #536b42; }
+.payment-panel .flex.justify-between > span:last-child { flex-shrink: 0; }
+.payment-panel .text-xs { line-height: 1.65; }
+.payment-panel img { max-width: 100%; height: auto; aspect-ratio: 1; }
+.payment-panel .grid-cols-3 > div { overflow-wrap: anywhere; }
+.orders-section h2 { font-size: 18px; line-height: 1.5; }
+.orders-section > .flex:first-child { gap: 16px; flex-wrap: wrap; }
+.orders-section .shadow-xs { padding: 22px; border-color: #e1e5d9; }
+.orders-section .shadow-xs .text-xs { font-size: 13px; line-height: 1.7; }
+@media (min-width: 1024px) {
+  .customer-page .checkout-section { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 24px; align-items: start; }
+  .customer-page .checkout-section > * { margin-top: 0; }
+  .bill-summary { position: sticky; top: 90px; }
+}
+@media (max-width: 639px) {
+  .bill-summary, .payment-panel { padding: 18px; }
+  .bill-summary .space-y-1\.5 { font-size: 13px; }
+  .bill-summary h2 { font-size: 16px; }
+  .login-story h1 { font-size: 32px; padding: 8px 0; }
+  .login-story > .space-y-3 { padding-top: 16px; margin-top: 16px; }
+}
+@media (max-width: 359px) {
+  .welcome-art { display: none; }
+  .menu-card > img { width: 78px; height: 110px; }
+  .menu-card > div > div:last-child { flex-wrap: wrap; gap: 8px; }
+  .payment-panel > .grid-cols-2 { grid-template-columns: 1fr; }
+  .payment-panel .flex.justify-between { flex-wrap: wrap; }
+  .cart-dock > div { gap: 8px; }
+  .cart-dock > div > .w-10 { width: 32px; }
+  .cart-dock button { padding-inline: 10px; font-size: 12px; }
+}
+.bill-summary .flex.justify-between > span:last-child { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.restaurant-header > div:first-child > div:last-child { flex-shrink: 0; min-width: 76px; }

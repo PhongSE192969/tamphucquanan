@@ -474,6 +474,7 @@ export default function CustomerOrderPage() {
       )}
 
       {/* Navigation Tabs */}
+      {!(errorBanner && !session) && (
       <nav aria-label="Điều hướng bàn ăn" className="customer-tabs grid grid-cols-3 bg-white border-b border-slate-200 z-20">
         <button
           aria-current={activeTab === 'MENU' ? 'page' : undefined}
@@ -512,9 +513,10 @@ export default function CustomerOrderPage() {
           Thanh toán
         </button>
       </nav>
+      )}
 
       {/* TAB 1: THỰC ĐƠN & GIỎ HÀNG */}
-      {activeTab === 'MENU' && (
+      {activeTab === 'MENU' && (session || !errorBanner) && (
         <div className="menu-section p-4 space-y-4">
           <section className="menu-welcome" aria-labelledby="menu-title">
             <div><span className="eyebrow">NGON TỪ BẾP · ẤM TỪ TÂM</span>
@@ -711,7 +713,7 @@ export default function CustomerOrderPage() {
 
       {/* TAB 2: THEO DÕI MÓN ĐÃ GỌI */}
       {activeTab === 'ORDERS' && (
-        <div className="p-4 space-y-4">
+        <div className="orders-section p-4 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="font-bold text-slate-800 text-sm">
               Lịch sử các đợt gọi món của Bàn {sessionBundle?.table?.tableCode}
@@ -732,6 +734,9 @@ export default function CustomerOrderPage() {
               <p className="text-xs text-slate-500">
                 Quý khách vui lòng chọn món tại mục Thực đơn để gửi xuống bếp.
               </p>
+              <button onClick={() => setActiveTab('MENU')} className="px-5 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-semibold mt-3">
+                Khám phá thực đơn
+              </button>
             </div>
           ) : (
             <div className="space-y-3">
@@ -808,16 +813,16 @@ export default function CustomerOrderPage() {
 
       {/* TAB 3: XEM HÓA ĐƠN & THANH TOÁN (TIỀN MẶT 3 BƯỚC HOẶC VIETQR) */}
       {activeTab === 'BILL' && bill && (
-        <div className="p-4 space-y-4">
+        <div className="checkout-section p-4 space-y-4">
           {/* Tóm tắt hóa đơn */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+          <div className="bill-summary bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h2 className="font-bold text-slate-900 text-sm">
                   Hóa đơn thanh toán: {bill.billCode}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Bàn {bill.tableCode} • Phiên {session?.sessionCode}
+                  Bàn {bill.tableCode || sessionBundle?.table?.tableCode || tableCode} • Phiên {session?.sessionCode}
                 </p>
               </div>
               <span
@@ -890,12 +895,13 @@ export default function CustomerOrderPage() {
             </div>
           ) : (
             /* CHỌN PHƯƠNG THỨC THANH TOÁN */
-            <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-4">
+            <div className="payment-panel bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-4">
               <h3 className="font-bold text-slate-900 text-sm">Chọn phương thức thanh toán</h3>
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
+                  aria-pressed={selectedPaymentMethod === 'CASH'}
                   onClick={() => setSelectedPaymentMethod('CASH')}
                   className={`p-3 rounded-xl border-2 text-left flex items-center gap-2.5 ${
                     selectedPaymentMethod === 'CASH'
@@ -912,6 +918,8 @@ export default function CustomerOrderPage() {
 
                 <button
                   type="button"
+                  aria-pressed={selectedPaymentMethod === 'VIETQR'}
+                  disabled={submitting}
                   onClick={() => {
                     setSelectedPaymentMethod('VIETQR');
                     handleGenerateVietQr();
@@ -954,6 +962,7 @@ export default function CustomerOrderPage() {
                         <button
                           type="button"
                           key={amt}
+                          aria-pressed={numericDeclaredCash === amt}
                           onClick={() => setDeclaredCashInput(String(amt))}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
                             numericDeclaredCash === amt
@@ -968,10 +977,12 @@ export default function CustomerOrderPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="declared-cash" className="block text-xs font-semibold text-slate-700 mb-1">
                       Số tiền mặt khách đưa (VND):
                     </label>
                     <input
+                      id="declared-cash"
+                      inputMode="numeric"
                       type="number"
                       step="1000"
                       min={bill.balanceDueVnd}
@@ -1022,7 +1033,7 @@ export default function CustomerOrderPage() {
                   {latestCashDecl && (
                     <div className="mt-3 p-3.5 rounded-xl bg-amber-50 border-2 border-amber-400 text-xs space-y-1.5">
                       <div className="font-extrabold text-amber-900 flex items-center gap-1.5">
-                        <Clock className="w-4 h-4 text-amber-700 animate-spin" />
+                        <Clock className="w-4 h-4 text-amber-700" />
                         CHƯA HOÀN TẤT — ĐANG CHỜ NHÂN VIÊN XÁC NHẬN THU TIỀN
                       </div>
                       <div className="text-amber-800">
@@ -1135,15 +1146,25 @@ export default function CustomerOrderPage() {
                     <button
                       type="button"
                       onClick={handleGenerateVietQr}
+                      disabled={submitting}
                       className="px-4 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs"
                     >
-                      Tạo mã thanh toán VietQR
+                      {submitting ? 'Đang tạo mã thanh toán…' : 'Tạo mã thanh toán VietQR'}
                     </button>
                   )}
                 </div>
               )}
             </div>
           )}
+        </div>
+      )}
+
+      {activeTab === 'BILL' && !bill && (
+        <div className="menu-empty m-4">
+          <Receipt size={32} aria-hidden="true" />
+          <h2>Chưa có hóa đơn để thanh toán</h2>
+          <p>Quý khách có thể chọn món và xem lại các món đã gọi tại đây.</p>
+          <button onClick={() => setActiveTab('MENU')}>Xem thực đơn</button>
         </div>
       )}
 
