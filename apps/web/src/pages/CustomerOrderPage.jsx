@@ -26,12 +26,12 @@ import {
   RefreshCw,
   Unlock,
   ChefHat,
-  Sparkles,
   ShieldCheck,
   Search,
   ArrowRight,
   X,
   Copy,
+  LoaderCircle,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -73,6 +73,7 @@ export default function CustomerOrderPage() {
   const [activeVietQr, setActiveVietQr] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState(null);
   const [errorBanner, setErrorBanner] = useState(null);
@@ -80,7 +81,9 @@ export default function CustomerOrderPage() {
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 4500);
+    if (type !== 'error') {
+      toastTimer.current = setTimeout(() => setToast(null), type === 'warning' ? 8000 : 4500);
+    }
   };
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -88,8 +91,8 @@ export default function CustomerOrderPage() {
   const storageKey = `qr_cust_session_${tableCode.toUpperCase()}`;
 
   const loadMenuAndSession = useCallback(async () => {
+    setRefreshing(true);
     try {
-      setErrorBanner(null);
       const [menuRes, scanRes] = await Promise.all([
         apiRequest('/customer/menu'),
         apiRequest('/customer/table-session/scan', {
@@ -100,6 +103,7 @@ export default function CustomerOrderPage() {
           },
         }),
       ]);
+      setErrorBanner(null);
       setMenuData(menuRes);
       setSessionBundle(scanRes);
       if (scanRes?.session) {
@@ -118,6 +122,7 @@ export default function CustomerOrderPage() {
       setErrorBanner(err.message);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [tableCode, qrTokenFromUrl, storageKey]);
 
@@ -198,6 +203,7 @@ export default function CustomerOrderPage() {
   );
 
   const addToCart = (menuItem) => {
+    if (submitting || isBillLocked) return;
     if (menuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE) {
       showToast(`Món "${menuItem.nameVi}" hiện đang tạm hết hàng.`, 'error');
       return;
@@ -223,6 +229,7 @@ export default function CustomerOrderPage() {
   };
 
   const updateCartQty = (menuItemId, delta) => {
+    if (submitting) return;
     setCart((prev) =>
       prev
         .map((c) => (c.menuItemId === menuItemId ? { ...c, quantity: c.quantity + delta } : c))
@@ -231,6 +238,7 @@ export default function CustomerOrderPage() {
   };
 
   const updateCartItemNote = (menuItemId, note) => {
+    if (submitting) return;
     setCart((prev) =>
       prev.map((c) => (c.menuItemId === menuItemId ? { ...c, specialNoteVi: note } : c))
     );
@@ -399,21 +407,38 @@ export default function CustomerOrderPage() {
 
   if (loading) {
     return (
-      <div className="customer-page min-h-screen flex items-center justify-center bg-slate-50 p-6">
-        <div className="text-center space-y-3">
-          <div className="w-12 h-12 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-slate-600 font-medium">Đang tải thực đơn & phiên bàn {tableCode}...</p>
+      <main className="customer-page customer-loading min-h-screen mx-auto" aria-busy="true">
+        <div className="loading-message" role="status" aria-live="polite">
+          <span className="loading-brand"><Utensils size={24} aria-hidden="true" /></span>
+          <div>
+            <h1>Đang chuẩn bị thực đơn</h1>
+            <p>Vui lòng chờ một chút · Bàn {tableCode}</p>
+          </div>
+          <LoaderCircle className="animate-spin" size={20} aria-hidden="true" />
         </div>
-      </div>
+        <div className="loading-placeholder" aria-hidden="true">
+          <div className="skeleton skeleton-banner" />
+          <div className="skeleton skeleton-search" />
+          <div className="menu-grid">
+            {[0, 1, 2].map((index) => (
+              <div className="skeleton-card" key={index}>
+                <div className="skeleton skeleton-photo" />
+                <div className="skeleton skeleton-line" />
+                <div className="skeleton skeleton-line skeleton-short" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
     );
   }
 
   return (
-    <div className="customer-page min-h-screen pb-28 mx-auto">
+    <main className="customer-page min-h-screen pb-28 mx-auto">
       {/* Toast thông báo */}
       {toast && (
-        <div role="status" aria-live="polite"
-          className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold max-w-md w-[92%] flex items-center gap-2 ${
+        <div role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'}
+          className={`customer-toast fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold max-w-md w-[92%] flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-red-600 text-white'
               : toast.type === 'warning'
@@ -421,8 +446,11 @@ export default function CustomerOrderPage() {
               : 'bg-emerald-600 text-white'
           }`}
         >
-          <Sparkles className="w-4 h-4 shrink-0" />
+          {toast.type === 'success' ? <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" /> : <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />}
           <span>{toast.message}</span>
+          <button type="button" aria-label="Đóng thông báo" onClick={() => { clearTimeout(toastTimer.current); setToast(null); }}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -433,7 +461,7 @@ export default function CustomerOrderPage() {
             <div className="flex items-center gap-2">
               <Utensils className="w-5 h-5 text-amber-200" />
               <h1 className="font-bold text-lg leading-tight" title={menuData.restaurant?.name}>
-                {menuData.restaurant?.name || 'Nhà Hàng Quê Hương QR'}
+                {menuData.restaurant?.name || 'Thực đơn tại bàn'}
               </h1>
             </div>
             <p className="text-xs text-amber-100 mt-0.5">{menuData.restaurant?.address}</p>
@@ -459,11 +487,16 @@ export default function CustomerOrderPage() {
       </header>
 
       {errorBanner && (
-        <div role="alert" className="m-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-2.5">
+        <div role="alert" className={`session-error m-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-2.5 ${!session ? 'session-error-initial' : ''}`}>
           <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
-            <div className="font-bold">Thông báo phiên bàn</div>
-            <p className="mt-0.5">{errorBanner}</p><button className="mt-3 font-bold underline" onClick={loadMenuAndSession}>Thử kết nối lại</button>
+            <h2 className="font-bold">{session ? 'Chưa cập nhật được phiên bàn' : 'Chưa thể mở thực đơn'}</h2>
+            <p className="mt-0.5">{errorBanner}</p>
+            <p className="session-error-help">Quý khách kiểm tra kết nối và thử lại. Nếu vẫn gặp lỗi, vui lòng nhờ nhân viên hỗ trợ tại bàn.</p>
+            <button type="button" disabled={refreshing} className="session-retry mt-3 font-bold" onClick={loadMenuAndSession}>
+              {refreshing ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <RefreshCw size={16} aria-hidden="true" />}
+              {refreshing ? 'Đang kết nối…' : 'Thử kết nối lại'}
+            </button>
           </div>
         </div>
       )}
@@ -660,6 +693,7 @@ export default function CustomerOrderPage() {
                         <div className="flex items-center gap-2">
                           <button
                             aria-label={`Giảm số lượng ${item.nameVi}`}
+                            disabled={submitting}
                             onClick={() => updateCartQty(item.id, -1)}
                             className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700"
                           >
@@ -670,7 +704,7 @@ export default function CustomerOrderPage() {
                           </span>
                           <button
                             aria-label={`Tăng số lượng ${item.nameVi}`}
-                            disabled={isBillLocked}
+                            disabled={submitting || isBillLocked}
                             onClick={() => updateCartQty(item.id, 1)}
                             className="w-7 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 flex items-center justify-center text-white"
                           >
@@ -681,7 +715,7 @@ export default function CustomerOrderPage() {
                         <button
                           onClick={() => addToCart(item)}
                           aria-label={`Chọn món ${item.nameVi}`}
-                          disabled={isBillLocked}
+                          disabled={submitting || isBillLocked}
                           className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center gap-1"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -705,6 +739,7 @@ export default function CustomerOrderPage() {
                 </h3>
                 <button
                   onClick={() => setCart([])}
+                  disabled={submitting}
                   className="text-xs text-red-600 hover:underline font-medium"
                 >
                   Xóa giỏ hàng
@@ -741,6 +776,7 @@ export default function CustomerOrderPage() {
                     </div>
                     <input
                       type="text"
+                      disabled={submitting}
                       aria-label={`Ghi chú cho ${c.nameVi}`}
                       placeholder="Ghi chú riêng cho món này (VD: Ít cay, không hành...)"
                       value={c.specialNoteVi}
@@ -753,6 +789,7 @@ export default function CustomerOrderPage() {
 
               <input
                 type="text"
+                disabled={submitting}
                 aria-label="Ghi chú chung cho đợt gọi món"
                 placeholder="Ghi chú chung cho cả đợt gọi món..."
                 value={orderNote}
@@ -793,10 +830,11 @@ export default function CustomerOrderPage() {
             </h2>
             <button
               onClick={loadMenuAndSession}
+              disabled={refreshing}
               className="text-xs text-amber-700 font-semibold flex items-center gap-1"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Làm mới
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+              {refreshing ? 'Đang cập nhật…' : 'Làm mới'}
             </button>
           </div>
 
@@ -975,6 +1013,7 @@ export default function CustomerOrderPage() {
                 <button
                   type="button"
                   aria-pressed={selectedPaymentMethod === 'CASH'}
+                  disabled={submitting}
                   onClick={() => setSelectedPaymentMethod('CASH')}
                   className={`p-3 rounded-xl border-2 text-left flex items-center gap-2.5 ${
                     selectedPaymentMethod === 'CASH'
@@ -1271,6 +1310,6 @@ export default function CustomerOrderPage() {
           </button>
         </div>
       )}
-    </div>
+    </main>
   );
 }
