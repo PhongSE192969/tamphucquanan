@@ -198,3 +198,22 @@
   .cart-review > div:last-child { flex-wrap: wrap; gap: 12px; }
   .cart-review > div:last-child > button { flex-grow: 1; }
 }
+/* Payment details use wrapping values rather than forcing flex rows wider. */
+.bank-details { text-align: left; border: 1px solid #e0e5d6; border-radius: 16px; padding: 4px 18px; background: #f8faf4; }
+.bank-details > div { padding: 14px 0; border-bottom: 1px solid #e4e9dc; }
+.bank-details > div:last-child { border-bottom: 0; }
+.bank-details dt { font-size: 12px; color: #68745e; margin-bottom: 6px; }
+.bank-details dd { font-size: 14px; font-weight: 650; line-height: 1.65; color: #2c402e; overflow-wrap: anywhere; }
+.bank-details .bank-amount { font-size: 22px; font-weight: 800; color: #866024; font-variant-numeric: tabular-nums; }
+.copyable-value { display: flex; align-items: center; gap: 12px; }
+.copyable-value > span { flex: 1; user-select: all; }
+.copyable-value > button { flex: 0 0 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #dae2ce; background: white; color: #304b37; }
+.qr-preview { max-width: 100%; }
+.qr-unavailable { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 16px; max-width: 280px; line-height: 1.7; }
+.cash-declaration-status > div:first-child { align-items: flex-start; line-height: 1.6; }
+.cash-declaration-status > div:first-child svg { flex-shrink: 0; margin-top: 2px; }
+.customer-page .cash-declaration-status .grid-cols-3 { gap: 8px; }
+@media (max-width: 359px) {
+  .cash-declaration-status .grid-cols-3 { grid-template-columns: 1fr; text-align: left; }
+  .cash-declaration-status .grid-cols-3 > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+}

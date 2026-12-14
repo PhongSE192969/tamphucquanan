@@ -31,6 +31,7 @@ import {
   Search,
   ArrowRight,
   X,
+  Copy,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -44,6 +45,7 @@ import {
   SESSION_STATUS_LABELS_VI,
   CASH_DECLARATION_STATUS,
   CASH_DECLARATION_STATUS_LABELS_VI,
+  BANK_TRANSFER_STATUS,
   BANK_TRANSFER_STATUS_LABELS_VI,
 } from '@qr-restaurant/shared';
 import { apiRequest, getSocket } from '../api/client.js';
@@ -368,12 +370,26 @@ export default function CustomerOrderPage() {
     }
   };
 
+  const copyPaymentValue = async (value, label) => {
+    try {
+      await navigator.clipboard.writeText(String(value));
+      showToast(`Đã sao chép ${label}.`);
+    } catch {
+      showToast('Không thể sao chép tự động. Quý khách có thể nhấn giữ để chọn thông tin.', 'warning');
+    }
+  };
+
   const bill = sessionBundle?.bill;
   const session = sessionBundle?.session;
   const isBillLocked = bill?.status === BILL_STATUS.LOCKED_FOR_PAYMENT;
   const latestCashDecl = sessionBundle?.cashDeclarations?.[0] || null;
   const latestCashConf = sessionBundle?.cashConfirmations?.[0] || null;
-  const latestBankTransfer = activeVietQr || sessionBundle?.bankTransfers?.[0] || null;
+  const currentBankTransfer = sessionBundle?.bankTransfers?.[0];
+  const latestBankTransfer = currentBankTransfer
+    ? { ...(activeVietQr?.id === currentBankTransfer.id ? activeVietQr : {}), ...currentBankTransfer }
+    : activeVietQr;
+  const cashDeclarationPending = [CASH_DECLARATION_STATUS.DECLARED, CASH_DECLARATION_STATUS.HANDOVER_CLAIMED].includes(latestCashDecl?.status);
+  const bankTransferPending = [BANK_TRANSFER_STATUS.PENDING_VERIFICATION, BANK_TRANSFER_STATUS.CUSTOMER_CLAIMED_TRANSFERRED].includes(latestBankTransfer?.status);
 
   const numericDeclaredCash = Math.trunc(Number(String(declaredCashInput).replace(/[^0-9]/g, ''))) || 0;
   const expectedChangePreviewVnd =
@@ -1088,10 +1104,12 @@ export default function CustomerOrderPage() {
 
                   {/* Hiển thị trạng thái khai báo hiện tại (TUYỆT ĐỐI RÕ RÀNG LÀ ĐANG CHỜ NHÂN VIÊN XÁC NHẬN) */}
                   {latestCashDecl && (
-                    <div className="mt-3 p-3.5 rounded-xl bg-amber-50 border-2 border-amber-400 text-xs space-y-1.5">
+                    <div role="status" className={`cash-declaration-status mt-3 p-3.5 rounded-xl border-2 text-xs space-y-1.5 ${cashDeclarationPending ? 'bg-amber-50 border-amber-400' : 'bg-slate-50 border-slate-200'}`}>
                       <div className="font-extrabold text-amber-900 flex items-center gap-1.5">
                         <Clock className="w-4 h-4 text-amber-700" />
-                        CHƯA HOÀN TẤT — ĐANG CHỜ NHÂN VIÊN XÁC NHẬN THU TIỀN
+                        {cashDeclarationPending
+                          ? 'Chưa hoàn tất · Đang chờ nhân viên xác nhận thu tiền'
+                          : CASH_DECLARATION_STATUS_LABELS_VI[latestCashDecl.status] || latestCashDecl.status}
                       </div>
                       <div className="text-amber-800">
                         Mã khai báo: <strong>{latestCashDecl.declarationCode}</strong> • Trạng thái:{' '}
@@ -1130,16 +1148,20 @@ export default function CustomerOrderPage() {
                 <div className="space-y-3 pt-2 border-t border-slate-100 text-center">
                   {latestBankTransfer ? (
                     <div className="space-y-3">
-                      <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 inline-block mx-auto">
-                        {latestBankTransfer.qrDataUrl ? (
+                      <div className="qr-preview bg-slate-50 p-4 rounded-2xl border border-slate-200 inline-block mx-auto">
+                        {latestBankTransfer.qrDataUrl && bankTransferPending ? (
                           <img
                             src={latestBankTransfer.qrDataUrl}
                             alt="Mã thanh toán VietQR"
                             className="w-56 h-56 mx-auto rounded-lg bg-white p-2 border border-slate-200"
                           />
                         ) : (
-                          <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-500">
-                            Đang tạo mã QR...
+                          <div className="qr-unavailable text-sm text-slate-600">
+                            <QrCode size={40} aria-hidden="true" />
+                            <p>{bankTransferPending ? 'Tải lại mã để tiếp tục thanh toán.' : 'Mã này không còn ở trạng thái chờ chuyển khoản.'}</p>
+                            <button type="button" disabled={submitting} onClick={handleGenerateVietQr} className="px-4 py-2 rounded-xl bg-amber-600 text-white font-semibold">
+                              {submitting ? 'Đang tải mã…' : 'Tải mã thanh toán'}
+                            </button>
                           </div>
                         )}
                         <div className="text-xs font-bold text-slate-800 mt-2">
@@ -1147,53 +1169,55 @@ export default function CustomerOrderPage() {
                         </div>
                       </div>
 
-                      <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-left text-xs space-y-1.5">
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Ngân hàng thụ hưởng:</span>
-                          <span className="font-bold text-slate-900">
+                      <dl className="bank-details">
+                        <div>
+                          <dt>Ngân hàng thụ hưởng</dt>
+                          <dd>
                             {latestBankTransfer.bankShortName || latestBankTransfer.bankBin}
-                          </span>
+                          </dd>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Số tài khoản:</span>
-                          <span className="font-bold text-slate-900">
-                            {latestBankTransfer.accountNumber}
-                          </span>
+                        <div>
+                          <dt>Số tài khoản</dt>
+                          <dd className="copyable-value"><span>{latestBankTransfer.accountNumber}</span>
+                            <button type="button" aria-label="Sao chép số tài khoản" onClick={() => copyPaymentValue(latestBankTransfer.accountNumber, 'số tài khoản')}><Copy size={16} aria-hidden="true" /></button>
+                          </dd>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Chủ tài khoản:</span>
-                          <span className="font-bold text-slate-900">
+                        <div>
+                          <dt>Chủ tài khoản</dt>
+                          <dd>
                             {latestBankTransfer.accountHolderName}
-                          </span>
+                          </dd>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Số tiền chính xác:</span>
-                          <span className="font-extrabold text-amber-700">
+                        <div>
+                          <dt>Số tiền chính xác</dt>
+                          <dd className="bank-amount">
                             {formatVnd(latestBankTransfer.expectedAmountVnd)}
-                          </span>
+                          </dd>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-500">Nội dung chuyển khoản:</span>
-                          <span className="font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                            {latestBankTransfer.paymentReference}
-                          </span>
+                        <div>
+                          <dt>Nội dung chuyển khoản</dt>
+                          <dd className="copyable-value"><span>{latestBankTransfer.paymentReference}</span>
+                            <button type="button" aria-label="Sao chép nội dung chuyển khoản" onClick={() => copyPaymentValue(latestBankTransfer.paymentReference, 'nội dung chuyển khoản')}><Copy size={16} aria-hidden="true" /></button>
+                          </dd>
                         </div>
-                        <div className="flex justify-between pt-1 border-t border-slate-200">
-                          <span className="text-slate-500">Trạng thái xác thực:</span>
-                          <span className="font-bold text-amber-700">
+                        <div role="status">
+                          <dt>Trạng thái xác thực</dt>
+                          <dd>
                             {BANK_TRANSFER_STATUS_LABELS_VI[latestBankTransfer.status] ||
                               latestBankTransfer.status}
-                          </span>
+                          </dd>
                         </div>
-                      </div>
+                      </dl>
 
                       <button
                         type="button"
                         onClick={() => handleClaimBankTransferred(latestBankTransfer.id)}
-                        disabled={submitting}
+                        disabled={submitting || latestBankTransfer.status !== BANK_TRANSFER_STATUS.PENDING_VERIFICATION}
                         className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md"
                       >
-                        Tôi đã hoàn tất chuyển khoản trên App Ngân hàng
+                        {latestBankTransfer.status === BANK_TRANSFER_STATUS.CUSTOMER_CLAIMED_TRANSFERRED
+                          ? 'Đã báo chuyển khoản · Chờ xác thực'
+                          : 'Tôi đã hoàn tất chuyển khoản trên App Ngân hàng'}
                       </button>
                       <p className="text-[11px] text-slate-500">
                         * Lưu ý: Hóa đơn chỉ được đóng sau khi hệ thống/quản lý xác thực tiền đã vào tài khoản nhà hàng.
