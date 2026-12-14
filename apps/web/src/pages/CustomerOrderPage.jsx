@@ -10,7 +10,7 @@
 //  - Thanh toán chuyển khoản VietQR động & trạng thái chờ xác thực
 // ============================================================================
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   Utensils,
@@ -28,6 +28,8 @@ import {
   ChefHat,
   Sparkles,
   ShieldCheck,
+  Search,
+  ArrowRight,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -52,6 +54,9 @@ export default function CustomerOrderPage() {
 
   const [menuData, setMenuData] = useState({ restaurant: null, categories: [], items: [] });
   const [sessionBundle, setSessionBundle] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const toastTimer = useRef(null);
+  const cartRef = useRef(null);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activeTab, setActiveTab] = useState('MENU'); // 'MENU' | 'ORDERS' | 'BILL'
   const [cart, setCart] = useState([]);
@@ -71,8 +76,11 @@ export default function CustomerOrderPage() {
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 4500);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4500);
   };
+
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   const storageKey = `qr_cust_session_${tableCode.toUpperCase()}`;
 
@@ -100,15 +108,15 @@ export default function CustomerOrderPage() {
           })
         );
       }
-      if (scanRes?.bill?.balanceDueVnd && !declaredCashInput) {
-        setDeclaredCashInput(String(scanRes.bill.balanceDueVnd));
+      if (scanRes?.bill?.balanceDueVnd) {
+        setDeclaredCashInput((current) => current || String(scanRes.bill.balanceDueVnd));
       }
     } catch (err) {
       setErrorBanner(err.message);
     } finally {
       setLoading(false);
     }
-  }, [tableCode, qrTokenFromUrl, storageKey, declaredCashInput]);
+  }, [tableCode, qrTokenFromUrl, storageKey]);
 
   useEffect(() => {
     loadMenuAndSession();
@@ -168,9 +176,12 @@ export default function CustomerOrderPage() {
   }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, loadMenuAndSession]);
 
   const filteredItems = useMemo(() => {
-    if (selectedCategory === 'ALL') return menuData.items;
-    return menuData.items.filter((i) => i.categoryId === selectedCategory);
-  }, [menuData.items, selectedCategory]);
+    const query = searchQuery.trim().toLocaleLowerCase('vi');
+    return menuData.items.filter((item) =>
+      (selectedCategory === 'ALL' || item.categoryId === selectedCategory) &&
+      (!query || `${item.nameVi} ${item.descriptionVi || ''}`.toLocaleLowerCase('vi').includes(query))
+    );
+  }, [menuData.items, selectedCategory, searchQuery]);
 
   const cartTotalVnd = useMemo(
     () => cart.reduce((sum, item) => sum + item.priceVnd * item.quantity, 0),
@@ -370,7 +381,7 @@ export default function CustomerOrderPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+      <div className="customer-page min-h-screen flex items-center justify-center bg-slate-50 p-6">
         <div className="text-center space-y-3">
           <div className="w-12 h-12 border-4 border-amber-600 border-t-transparent rounded-full animate-spin mx-auto" />
           <p className="text-slate-600 font-medium">Đang tải thực đơn & phiên bàn {tableCode}...</p>
@@ -380,10 +391,10 @@ export default function CustomerOrderPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-28 max-w-xl mx-auto shadow-xl border-x border-slate-200">
+    <div className="customer-page min-h-screen pb-28 mx-auto">
       {/* Toast thông báo */}
       {toast && (
-        <div
+        <div role="status" aria-live="polite"
           className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-semibold max-w-md w-[92%] flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-red-600 text-white'
@@ -398,7 +409,7 @@ export default function CustomerOrderPage() {
       )}
 
       {/* Header Nhà Hàng & Thông Tin Bàn */}
-      <header className="bg-gradient-to-r from-amber-700 to-orange-700 text-white p-4 sticky top-0 z-30 shadow-md">
+      <header className="restaurant-header bg-gradient-to-r from-amber-700 to-orange-700 text-white p-4 sticky top-0 z-30 shadow-md">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-2">
@@ -430,11 +441,11 @@ export default function CustomerOrderPage() {
       </header>
 
       {errorBanner && (
-        <div className="m-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-2.5">
+        <div role="alert" className="m-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-2.5">
           <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             <div className="font-bold">Thông báo phiên bàn</div>
-            <p className="mt-0.5">{errorBanner}</p>
+            <p className="mt-0.5">{errorBanner}</p><button className="mt-3 font-bold underline" onClick={loadMenuAndSession}>Thử kết nối lại</button>
           </div>
         </div>
       )}
@@ -463,8 +474,9 @@ export default function CustomerOrderPage() {
       )}
 
       {/* Navigation Tabs */}
-      <div className="grid grid-cols-3 bg-white border-b border-slate-200 sticky top-[96px] z-20">
+      <nav aria-label="Điều hướng bàn ăn" className="customer-tabs grid grid-cols-3 bg-white border-b border-slate-200 z-20">
         <button
+          aria-current={activeTab === 'MENU' ? 'page' : undefined}
           onClick={() => setActiveTab('MENU')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'MENU'
@@ -476,6 +488,7 @@ export default function CustomerOrderPage() {
           Thực đơn
         </button>
         <button
+          aria-current={activeTab === 'ORDERS' ? 'page' : undefined}
           onClick={() => setActiveTab('ORDERS')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'ORDERS'
@@ -487,6 +500,7 @@ export default function CustomerOrderPage() {
           Món đã gọi ({sessionBundle?.orders?.length || 0})
         </button>
         <button
+          aria-current={activeTab === 'BILL' ? 'page' : undefined}
           onClick={() => setActiveTab('BILL')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'BILL'
@@ -497,14 +511,26 @@ export default function CustomerOrderPage() {
           <Receipt className="w-4 h-4" />
           Thanh toán
         </button>
-      </div>
+      </nav>
 
       {/* TAB 1: THỰC ĐƠN & GIỎ HÀNG */}
       {activeTab === 'MENU' && (
-        <div className="p-4 space-y-4">
+        <div className="menu-section p-4 space-y-4">
+          <section className="menu-welcome" aria-labelledby="menu-title">
+            <div><span className="eyebrow">NGON TỪ BẾP · ẤM TỪ TÂM</span>
+              <h2 id="menu-title">Bữa ngon, thêm gắn kết.</h2>
+              <p>Chọn món yêu thích, gửi đến bếp và tận hưởng thời gian bên nhau.</p>
+              <a href="#menu-list" className="welcome-link">Khám phá thực đơn <ArrowRight size={16} /></a>
+            </div>
+            <div className="welcome-art" aria-hidden="true"><Utensils /><span>Mời bạn<br />dùng bữa</span></div>
+          </section>
+          <div className="menu-heading"><div><span className="eyebrow">THỰC ĐƠN TẠI BÀN</span><h2>Hôm nay ăn gì?</h2></div>
+            <label className="menu-search"><Search size={18} /><span className="sr-only">Tìm món ăn</span><input type="search" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Tìm món bạn thích…" /></label>
+          </div>
           {/* Bộ lọc danh mục */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="category-list flex gap-2 overflow-x-auto pb-1">
             <button
+              aria-pressed={selectedCategory === 'ALL'}
               onClick={() => setSelectedCategory('ALL')}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 selectedCategory === 'ALL'
@@ -517,6 +543,7 @@ export default function CustomerOrderPage() {
             {menuData.categories.map((cat) => (
               <button
                 key={cat.id}
+                aria-pressed={selectedCategory === cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                   selectedCategory === cat.id
@@ -530,7 +557,8 @@ export default function CustomerOrderPage() {
           </div>
 
           {/* Danh sách món ăn */}
-          <div className="space-y-3">
+          <div id="menu-list" className="menu-grid">
+            {filteredItems.length === 0 && <div className="menu-empty"><Search size={32} /><h3>Chưa tìm thấy món phù hợp</h3><p>Thử tên món khác hoặc xem toàn bộ thực đơn.</p><button onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); }}>Xem tất cả món</button></div>}
             {filteredItems.map((item) => {
               const isAvailable = item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE;
               const inCart = cart.find((c) => c.menuItemId === item.id);
@@ -538,12 +566,14 @@ export default function CustomerOrderPage() {
               return (
                 <div
                   key={item.id}
-                  className={`bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex gap-3 ${
+                  className={`menu-card bg-white rounded-xl p-3 border border-slate-200 shadow-xs flex gap-3 ${
                     !isAvailable ? 'opacity-65 bg-slate-50' : ''
                   }`}
                 >
                   <img
-                    src={item.imageUrl}
+                    src={item.imageUrl || "/food-placeholder.svg"}
+                    loading="lazy"
+                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/food-placeholder.svg"; }}
                     alt={item.nameVi}
                     className="w-24 h-24 rounded-lg object-cover shrink-0 bg-slate-100"
                   />
@@ -578,6 +608,7 @@ export default function CustomerOrderPage() {
                       ) : inCart ? (
                         <div className="flex items-center gap-2">
                           <button
+                            aria-label={`Giảm số lượng ${item.nameVi}`}
                             onClick={() => updateCartQty(item.id, -1)}
                             className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700"
                           >
@@ -587,6 +618,8 @@ export default function CustomerOrderPage() {
                             {inCart.quantity}
                           </span>
                           <button
+                            aria-label={`Tăng số lượng ${item.nameVi}`}
+                            disabled={isBillLocked}
                             onClick={() => updateCartQty(item.id, 1)}
                             className="w-7 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 flex items-center justify-center text-white"
                           >
@@ -612,7 +645,7 @@ export default function CustomerOrderPage() {
 
           {/* Giỏ hàng & Xác nhận gửi bếp */}
           {cart.length > 0 && (
-            <div className="bg-white rounded-2xl p-4 border-2 border-amber-500 shadow-lg space-y-3 mt-6">
+            <div ref={cartRef} id="cart-review" tabIndex={-1} className="cart-review bg-white rounded-2xl p-4 border-2 border-amber-500 shadow-lg space-y-3 mt-6">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                 <h3 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
                   <ShoppingCart className="w-4 h-4 text-amber-600" />
@@ -637,6 +670,7 @@ export default function CustomerOrderPage() {
                     </div>
                     <input
                       type="text"
+                      aria-label={`Ghi chú cho ${c.nameVi}`}
                       placeholder="Ghi chú riêng cho món này (VD: Ít cay, không hành...)"
                       value={c.specialNoteVi}
                       onChange={(e) => updateCartItemNote(c.menuItemId, e.target.value)}
@@ -648,6 +682,7 @@ export default function CustomerOrderPage() {
 
               <input
                 type="text"
+                aria-label="Ghi chú chung cho đợt gọi món"
                 placeholder="Ghi chú chung cho cả đợt gọi món..."
                 value={orderNote}
                 onChange={(e) => setOrderNote(e.target.value)}
@@ -1114,7 +1149,7 @@ export default function CustomerOrderPage() {
 
       {/* Thanh nổi dưới đáy khi có món trong giỏ hàng */}
       {activeTab === 'MENU' && cart.length > 0 && (
-        <div className="fixed bottom-0 left-1/2 -translate-x-1/2 max-w-xl w-full bg-slate-900 text-white p-3.5 flex items-center justify-between z-40 shadow-2xl">
+        <div className="cart-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full bg-slate-900 text-white p-3.5 flex items-center justify-between z-40 shadow-2xl">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center font-extrabold">
               {cartTotalQty}
@@ -1127,11 +1162,10 @@ export default function CustomerOrderPage() {
             </div>
           </div>
           <button
-            onClick={handleSubmitOrder}
-            disabled={submitting || isBillLocked}
+            onClick={() => { cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); cartRef.current?.focus({ preventScroll: true }); }}
             className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
           >
-            {submitting ? 'Đang gửi...' : 'Đặt Món Ngay'}
+            Xem giỏ hàng
           </button>
         </div>
       )}
