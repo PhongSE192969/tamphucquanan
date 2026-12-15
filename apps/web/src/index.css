@@ -293,3 +293,34 @@
   .skeleton-banner { height: 180px; }
   .customer-page .session-error-initial { margin: 24px 16px; }
 }
+/* Order history: distinct identity, status and notes, with touch-friendly actions. */
+.customer-panel { scroll-margin-top: 82px; }
+.customer-panel:focus { outline: none; }
+.order-identity { display: flex; align-items: center; gap: 14px; }
+.order-batch { display: flex; align-items: center; justify-content: center; flex: 0 0 46px; height: 46px; border: 1px solid #e1e8d5; border-radius: 14px; background: #f3f6ec; font-size: 18px; color: #4e6740; font-weight: 600; font-variant-numeric: tabular-nums; }
+.order-code { font-size: 11px; color: #6d7961; overflow-wrap: anywhere; }
+.order-card > div:first-child { gap: 16px; align-items: flex-start; }
+.order-status { display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.5; flex-shrink: 0; }
+.order-status svg { flex-shrink: 0; }
+.order-status[data-status=ACCEPTED], .order-status[data-status=PREPARING] { color: #795617; background: #faf0d3; }
+.order-status[data-status=READY], .order-status[data-status=SERVED] { color: #27513a; background: #e6f2e7; }
+.order-status[data-status=CANCELLED] { color: #a23f35; background: #fbece8; }
+.order-note { display: flex; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 10px; background: #f4f6ee; font-size: 12px; line-height: 1.7; color: #617253; overflow-wrap: anywhere; }
+.order-note > svg { flex-shrink: 0; margin-top: 2px; }
+.order-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 12px; }
+.order-actions button:first-child { border-color: #c0cbb1; color: #304b37; }
+.order-empty { padding: 48px 24px; border-color: #e1e5d9; border-radius: 20px; }
+.order-empty > svg { background: #eef3e6; color: #668052; padding: 14px; border-radius: 50%; width: 70px; height: 70px; margin-bottom: 16px; }
+.order-empty > div { font-size: 18px; }
+@media (max-width: 639px) {
+  .customer-panel { scroll-margin-top: 76px; }
+  .order-card > div:first-child { flex-wrap: wrap; }
+  .orders-section .order-card { padding: 18px; }
+  .order-status { font-size: 11px; }
+}
+@media (max-width: 359px) {
+  .order-actions { flex-direction: column; }
+  .order-identity { gap: 10px; }
+}
+.order-card .text-right { flex-shrink: 0; max-width: 38%; }
+.order-card .text-right > .font-bold { white-space: nowrap; font-variant-numeric: tabular-nums; }

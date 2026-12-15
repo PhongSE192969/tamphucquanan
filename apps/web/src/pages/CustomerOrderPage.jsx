@@ -38,6 +38,7 @@ import {
   getSuggestedCashAmounts,
   MENU_AVAILABILITY,
   MENU_AVAILABILITY_LABELS_VI,
+  ORDER_STATUS,
   ORDER_STATUS_LABELS_VI,
   BILL_STATUS,
   BILL_STATUS_LABELS_VI,
@@ -60,8 +61,10 @@ export default function CustomerOrderPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const toastTimer = useRef(null);
   const cartRef = useRef(null);
+  const activePanelRef = useRef(null);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activeTab, setActiveTab] = useState('MENU'); // 'MENU' | 'ORDERS' | 'BILL'
+  const previousTab = useRef(activeTab);
   const [cart, setCart] = useState([]);
   const [orderNote, setOrderNote] = useState('');
   const [cartIdempotencyKey, setCartIdempotencyKey] = useState(() => `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
@@ -87,6 +90,13 @@ export default function CustomerOrderPage() {
   };
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
+
+  useEffect(() => {
+    if (previousTab.current === activeTab) return;
+    previousTab.current = activeTab;
+    activePanelRef.current?.focus({ preventScroll: true });
+    activePanelRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [activeTab]);
 
   const storageKey = `qr_cust_session_${tableCode.toUpperCase()}`;
 
@@ -529,6 +539,7 @@ export default function CustomerOrderPage() {
       <nav aria-label="Điều hướng bàn ăn" className="customer-tabs grid grid-cols-3 bg-white border-b border-slate-200 z-20">
         <button
           aria-current={activeTab === 'MENU' ? 'page' : undefined}
+          aria-controls="customer-panel"
           onClick={() => setActiveTab('MENU')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'MENU'
@@ -541,6 +552,7 @@ export default function CustomerOrderPage() {
         </button>
         <button
           aria-current={activeTab === 'ORDERS' ? 'page' : undefined}
+          aria-controls="customer-panel"
           onClick={() => setActiveTab('ORDERS')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'ORDERS'
@@ -553,6 +565,7 @@ export default function CustomerOrderPage() {
         </button>
         <button
           aria-current={activeTab === 'BILL' ? 'page' : undefined}
+          aria-controls="customer-panel"
           onClick={() => setActiveTab('BILL')}
           className={`py-3 text-sm font-semibold border-b-2 flex items-center justify-center gap-1.5 ${
             activeTab === 'BILL'
@@ -568,7 +581,7 @@ export default function CustomerOrderPage() {
 
       {/* TAB 1: THỰC ĐƠN & GIỎ HÀNG */}
       {activeTab === 'MENU' && (session || !errorBanner) && (
-        <div className="menu-section p-4 space-y-4">
+        <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-label="Thực đơn tại bàn" className="customer-panel menu-section p-4 space-y-4">
           <section className="menu-welcome" aria-labelledby="menu-title">
             <div><span className="eyebrow">NGON TỪ BẾP · ẤM TỪ TÂM</span>
               <h2 id="menu-title">Bữa ngon, thêm gắn kết.</h2>
@@ -823,10 +836,10 @@ export default function CustomerOrderPage() {
 
       {/* TAB 2: THEO DÕI MÓN ĐÃ GỌI */}
       {activeTab === 'ORDERS' && (
-        <div className="orders-section p-4 space-y-4">
+        <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-labelledby="orders-title" className="customer-panel orders-section p-4 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-slate-800 text-sm">
-              Lịch sử các đợt gọi món của Bàn {sessionBundle?.table?.tableCode}
+            <h2 id="orders-title" className="font-bold text-slate-800 text-sm">
+              Món đã gọi · Bàn {sessionBundle?.table?.tableCode || tableCode}
             </h2>
             <button
               onClick={loadMenuAndSession}
@@ -839,7 +852,7 @@ export default function CustomerOrderPage() {
           </div>
 
           {!sessionBundle?.orders?.length ? (
-            <div className="bg-white rounded-xl p-8 text-center border border-slate-200 space-y-2">
+            <div className="order-empty bg-white rounded-xl p-8 text-center border border-slate-200 space-y-2">
               <ChefHat className="w-10 h-10 text-slate-400 mx-auto" />
               <div className="font-semibold text-slate-700 text-sm">Bàn chưa có đơn gọi món nào</div>
               <p className="text-xs text-slate-500">
@@ -854,21 +867,31 @@ export default function CustomerOrderPage() {
               {sessionBundle.orders.map((ord) => (
                 <div
                   key={ord.id}
-                  className="bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5"
+                  className="order-card bg-white rounded-xl p-4 border border-slate-200 shadow-xs space-y-2.5"
                 >
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <div>
+                    <div className="order-identity">
+                      <span className="order-batch" aria-hidden="true">{String(ord.batchNumber).padStart(2, '0')}</span>
+                      <div>
                       <span className="text-xs font-bold text-amber-700">
-                        Đợt gọi #{ord.batchNumber} ({ord.orderCode})
+                        Đợt gọi #{ord.batchNumber}
                       </span>
-                      <div className="text-[11px] text-slate-400">
-                        Lúc {new Date(ord.submittedAt).toLocaleTimeString('vi-VN')}
+                      <p className="order-code">{ord.orderCode}</p>
+                      <time dateTime={ord.submittedAt} className="text-[11px] text-slate-500">
+                        Lúc {new Date(ord.submittedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                      </time>
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                    <span data-status={ord.status} className="order-status px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                      {[ORDER_STATUS.READY, ORDER_STATUS.SERVED].includes(ord.status)
+                        ? <CheckCircle2 size={14} aria-hidden="true" />
+                        : ord.status === ORDER_STATUS.CANCELLED
+                          ? <X size={14} aria-hidden="true" />
+                          : <Clock size={14} aria-hidden="true" />}
                       {ORDER_STATUS_LABELS_VI[ord.status] || ord.status}
                     </span>
                   </div>
+                  {ord.noteVi && <p className="order-note"><ChefHat size={16} aria-hidden="true" /><span>Ghi chú chung: {ord.noteVi}</span></p>}
 
                   <div className="space-y-2">
                     {ord.items.map((item) => (
@@ -905,12 +928,12 @@ export default function CustomerOrderPage() {
             </div>
           )}
 
-          <div className="flex gap-2 pt-2">
+          <div className="order-actions flex gap-2 pt-2">
             <button
               onClick={() => setActiveTab('MENU')}
               className="flex-1 py-2.5 rounded-xl bg-white border border-amber-600 text-amber-700 font-bold text-xs"
             >
-              + Gọi thêm món
+              <Plus size={16} aria-hidden="true" /> Gọi thêm món
             </button>
             <button
               onClick={() => setActiveTab('BILL')}
@@ -924,7 +947,7 @@ export default function CustomerOrderPage() {
 
       {/* TAB 3: XEM HÓA ĐƠN & THANH TOÁN (TIỀN MẶT 3 BƯỚC HOẶC VIETQR) */}
       {activeTab === 'BILL' && bill && (
-        <div className="checkout-section p-4 space-y-4">
+        <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-label="Hóa đơn và thanh toán" className="customer-panel checkout-section p-4 space-y-4">
           {/* Tóm tắt hóa đơn */}
           <div className="bill-summary bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -1280,7 +1303,7 @@ export default function CustomerOrderPage() {
       )}
 
       {activeTab === 'BILL' && !bill && (
-        <div className="menu-empty m-4">
+        <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-label="Chưa có hóa đơn" className="customer-panel menu-empty m-4">
           <Receipt size={32} aria-hidden="true" />
           <h2>Chưa có hóa đơn để thanh toán</h2>
           <p>Quý khách có thể chọn món và xem lại các món đã gọi tại đây.</p>
