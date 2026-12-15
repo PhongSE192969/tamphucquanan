@@ -83,6 +83,8 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/menu -Conten
 - Giỏ hàng: thay đổi giá cập nhật tạm tính và có thông báo; món vừa hết hàng khóa gửi đơn, vẫn bỏ riêng được; giới hạn 50 đúng với API hiện có.
 - Tiền mặt: `350000.5` bị chặn, `500001` hợp lệ và tính tiền thừa đúng; giá trị nhập và ghi chú giữ nguyên qua các sự kiện realtime đã kiểm tra.
 - Đã thử mạng chậm, retry, gửi đơn lỗi giữ giỏ và khóa chỉnh sửa trong lúc đang gửi.
+- Tìm kiếm không dấu `tra dao` trả đúng món; nút xóa từ khóa và nút xem lại toàn bộ thực đơn trả focus về ô tìm kiếm, đã thử bằng Enter và trên mobile 390px.
+- Giữ hộp chi tiết món và giỏ có ghi chú nhiều dòng hơn 20 phút: cập nhật realtime không đóng hộp, mất ghi chú hay phát sinh lỗi console trong lần thử.
 - Chế độ minh họa chỉ kiểm tra UI/tương tác, không thay thế integration test với database và dịch vụ ngân hàng thật.
 
 ## Kiểm tra vòng đời phiên sau thanh toán

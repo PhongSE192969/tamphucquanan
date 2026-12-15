@@ -67,6 +67,7 @@ export default function CustomerOrderPage() {
   const loadSequenceRef = useRef(0);
   const [paymentCompletion, setPaymentCompletion] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef(null);
   const toastTimer = useRef(null);
   const cartRef = useRef(null);
   const activePanelRef = useRef(null);
@@ -721,6 +722,7 @@ export default function CustomerOrderPage() {
               <Search size={18} aria-hidden="true" />
               <label htmlFor="menu-search" className="sr-only">Tìm món ăn</label>
               <input
+                ref={searchInputRef}
                 id="menu-search"
                 type="search"
                 value={searchQuery}
@@ -729,7 +731,7 @@ export default function CustomerOrderPage() {
                 aria-describedby="menu-result-count"
               />
               {searchQuery && (
-                <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => setSearchQuery('')}>
+                <button type="button" aria-label="Xóa từ khóa tìm kiếm" onClick={() => { setSearchQuery(''); searchInputRef.current?.focus(); }}>
                   <X size={16} aria-hidden="true" />
                 </button>
               )}
@@ -775,7 +777,7 @@ export default function CustomerOrderPage() {
                 <Search size={32} aria-hidden="true" />
                 <h3>Chưa tìm thấy món phù hợp</h3>
                 <p>Thử tên món khác hoặc xem toàn bộ thực đơn.</p>
-                <button onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); }}>Xem tất cả món</button>
+                <button onClick={() => { setSearchQuery(''); setSelectedCategory('ALL'); searchInputRef.current?.focus(); }}>Xem tất cả món</button>
               </div>
             )}
             {filteredItems.map((item) => {
