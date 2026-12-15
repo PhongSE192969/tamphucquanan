@@ -111,6 +111,7 @@
 .staff-section textarea { resize: vertical; min-height: 84px; }
 .staff-section form > div > label { font-weight: 500; }
 .staff-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.staff-metrics > div:last-child { grid-column: 1 / -1; }
 .staff-metrics > div { position: relative; padding: 16px; min-height: 132px; overflow: hidden; }
 .staff-metrics > div::before { content: ''; position: absolute; width: 5px; height: 24px; top: 19px; left: 0; background: #adc8bd; border-radius: 0 4px 4px 0; }
 .staff-metrics > div:nth-child(2)::before { background: #40a988; }
@@ -186,6 +187,7 @@
 .staff-connection-options label { display: block; font-weight: 500; }
 @container (min-width: 740px) {
   .staff-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-overview-grid > :nth-child(3) { grid-column: 2; grid-row: 1 / span 2; }
   .staff-overview-grid > .staff-ledger-card { grid-column: 1 / -1; }
   .staff-two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-open-shift { max-width: 640px; }
@@ -197,8 +199,11 @@
   .staff-admin-grid.is-manager .staff-admin-secondary > :last-child { grid-column: 1; grid-row: 2; }
   .staff-admin-grid.is-manager .staff-admin-secondary > :first-child { grid-column: 2; grid-row: 1 / span 2; }
 }
-@container (min-width: 900px) { .staff-menu-grid.has-editor { grid-template-columns: minmax(0, 1fr) 320px; } .staff-payment-grid.has-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); } .staff-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@container (min-width: 1100px) {
+@container (min-width: 900px) {
+  .staff-menu-grid.has-editor { grid-template-columns: minmax(0, 1fr) 320px; }
+  .staff-payment-grid.has-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .staff-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .staff-metrics > div:last-child { grid-column: auto; }
   .staff-overview-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .staff-overview-grid > :nth-child(3) { grid-column: 3; grid-row: 1 / span 2; }
   .staff-overview-grid > .staff-ledger-card { grid-column: 1 / span 2; }
