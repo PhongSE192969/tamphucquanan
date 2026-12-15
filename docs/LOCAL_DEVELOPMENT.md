@@ -15,11 +15,27 @@
 - Tài khoản chủ quán: `chuquan`.
 - Mật khẩu được tạo ngẫu nhiên, lưu tại `.env.local`, khóa `LOCAL_OWNER_PASSWORD`. File này đã được Git bỏ qua.
 - Khởi tạo tối thiểu gồm cấu hình Tâm Phúc, các vai trò hệ thống, tài khoản chủ quán và danh mục trống **Thực đơn**.
-- Không nạp development seed. Chưa có món ăn, bàn ăn, tài khoản ngân hàng hoặc giao dịch minh họa.
+- Không chạy development seed toàn bộ. Bộ thực đơn/bàn kiểm thử được mô tả bên dưới; không tạo tài khoản ngân hàng giả hoặc giao dịch đã thanh toán.
 
 Sau khi đăng nhập, thêm món vào danh mục **Thực đơn**, tạo bàn và in mã QR của bàn đó để kiểm tra gọi món. Nhập tài khoản ngân hàng thụ hưởng thật trong phần cấu hình Chủ quán trước khi dùng VietQR. Dùng mật khẩu trong `.env.local` khi hệ thống yêu cầu xác nhận quyền Chủ quán.
 
 Màn đăng nhập thông thường không điền sẵn tài khoản/mật khẩu mẫu hoặc đưa liên kết đến bàn mẫu. Các tiện ích đó chỉ bật trong lệnh `npm run ui:preview`, tách biệt với bản thật.
+
+## Dữ liệu kiểm thử local đã bổ sung
+
+Database local có các tài khoản `quanly`, `thungan`, `bep`; tổng cộng 5 danh mục, 8 món có ảnh và 6 bàn A01–A06. Tài khoản chủ quán giữ nguyên. Các món/giá này phục vụ thử nghiệm, ảnh minh họa được tạo bằng imagegen.
+
+Mật khẩu từng vai trò nằm trong `.env.local` (Git bỏ qua). Bảng thông tin đăng nhập đầy đủ và liên kết khách chứa QR hợp lệ của từng bàn được lưu ngoài workspace web tại `%LOCALAPPDATA%\TamPhuc\LOCAL_TEST_ACCESS.md` trên Windows. Tệp `backups/LOCAL_TEST_ACCESS.md` chỉ ghi vị trí tệp hướng dẫn, không chứa mật khẩu hoặc mã QR.
+
+Để chạy lại phần thiết lập khi API/web đã hoạt động:
+
+```powershell
+npm run local:setup-test-data
+```
+
+Script chỉ cho chạy với database local `qr_restaurant` ở cổng 5433, yêu cầu các biến `LOCAL_OWNER_*`, `LOCAL_MANAGER_*`, `LOCAL_CASHIER_*`, `LOCAL_KITCHEN_*` trong `.env.local`. Script gọi API thật với quyền chủ quán, chỉ tạo tài khoản/danh mục/SKU/mã bàn còn thiếu; không đổi mật khẩu, vai trò hoặc ghi đè dữ liệu đã tồn tại. Không tự tạo đơn, ca, hóa đơn, giao dịch thanh toán hay tài khoản ngân hàng giả.
+
+Khi test đồng thời nhiều tài khoản, dùng các profile/trình duyệt riêng vì các tab cùng profile dùng chung thông tin đăng nhập.
 
 ## Khởi động lại
 

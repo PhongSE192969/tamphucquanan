@@ -9,7 +9,7 @@ Tham chiếu trực tiếp landing Greenova trong dự án `web_exe_nongnghiep_2
 - `/m/table/:tableCode`: logo/header, ảnh chào mừng, font, màu hành động và các khối giỏ/thanh toán đồng bộ với trang chủ. Giữ nguyên luồng phiên, đơn và xác nhận thanh toán.
 - `/admin`: không đổi bố cục, CSS hay xử lý trong lượt thiết kế này.
 
-Styles mới ở `apps/web/src/public-experience.css`, dùng lớp riêng để không áp dụng theme vào admin. Font Be Vietnam Pro được phục vụ từ `/fonts`, kèm giấy phép SIL OFL. Ảnh `/images/vietnamese-table.jpg` và `/images/fresh-rolls.jpg` được tạo bằng imagegen cho phần giới thiệu thương hiệu; chúng không phải dữ liệu món ăn được thêm vào database.
+Styles mới ở `apps/web/src/public-experience.css`, dùng lớp riêng để không áp dụng theme vào admin. Font Be Vietnam Pro được phục vụ từ `/fonts`, kèm giấy phép SIL OFL. Ảnh `/images/vietnamese-table.jpg`, `/images/fresh-rolls.jpg` và `/images/menu/` được tạo bằng imagegen. Phần giới thiệu dùng ảnh thương hiệu; thực đơn vẫn đọc bản ghi và đường dẫn ảnh từ API.
 
 ## Dữ liệu và điều hướng
 
@@ -27,6 +27,6 @@ Nút gọi món trên trang giới thiệu dẫn đến thực đơn/hướng d�
 - QA màn khách dùng API fixture trong bộ nhớ, tách khỏi database thật: 15 độ rộng 320–1920px; lưới 1/2/3 cột, không tràn trang, header không chồng và nút số lượng không bị cắt. Nút tăng giữ kích thước 44px, chữ trắng trên nền teal.
 - QA giỏ/modal: ghi chú nhiều dòng còn nguyên khi chuyển tab; modal mở, đóng bằng Escape và vừa màn hình mobile. VietQR thử tại 320/390/768/1440px, thông tin dài không tràn và mã hiển thị được.
 - QA thực đơn công khai có dữ liệu: hiển thị 6 món đầu, mở thêm đủ 14 món, lọc đúng 3 đồ uống trong fixture.
-- Bản thật: health kết nối PostgreSQL local, tài khoản chủ quán đăng nhập thành công. Database thật vẫn chưa có món/bàn/giao dịch; nội dung trống được hiển thị đúng. Chưa thực hiện thanh toán ngân hàng thật.
+- Bản thật: health kết nối PostgreSQL local, tài khoản chủ quán đăng nhập thành công. Đã kiểm tra trạng thái trống trước khi thêm bộ kiểm thử local gồm 8 món và 6 bàn; xem chi tiết trong hướng dẫn chạy local. Chưa thực hiện thanh toán ngân hàng thật.
 
 Xem [khởi động bản thật](LOCAL_DEVELOPMENT.md) và [bộ kịch bản QA](ui-ux-verification.md).
