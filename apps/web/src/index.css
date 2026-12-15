@@ -687,6 +687,12 @@
   color: #536b42;
 }
 
+.payment-panel > .grid button .text-slate-500 {
+  color: #5c6c50;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
 .payment-panel .text-xs {
   line-height: 1.65;
 }
