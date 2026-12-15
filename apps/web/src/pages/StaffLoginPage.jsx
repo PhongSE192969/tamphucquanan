@@ -15,9 +15,11 @@ const DEMO_ACCOUNTS = [
   { username: 'bep', password: 'Kitchen@123', role: 'KITCHEN_STAFF', label: 'Bếp trưởng (Màn hình KDS chế biến & Báo hết món)' },
 ];
 
+const isUiPreview = import.meta.env.VITE_UI_PREVIEW === 'true';
+
 export default function StaffLoginPage({ onLoginSuccess }) {
-  const [username, setUsername] = useState('chuquan');
-  const [password, setPassword] = useState('Owner@123');
+  const [username, setUsername] = useState(isUiPreview ? 'chuquan' : '');
+  const [password, setPassword] = useState(isUiPreview ? 'Owner@123' : '');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -145,7 +147,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
           </form>
 
           {/* Chọn nhanh tài khoản mẫu kiểm thử theo từng vai trò */}
-          <details className="demo-accounts pt-4 border-t border-slate-100 space-y-2">
+          {isUiPreview && <details className="demo-accounts pt-4 border-t border-slate-100 space-y-2">
             <summary>
               <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
               <span>Trải nghiệm tài khoản mẫu<small>4 vai trò vận hành</small></span>
@@ -177,7 +179,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                 </button>
               ))}
             </div>
-          </details>
+          </details>}
         </div>
 
         {/* Cột trái: Giới thiệu hệ thống & Truy cập nhanh QR Khách hàng */}
@@ -201,7 +203,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
             </div>
           </div>
 
-          <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
+          {isUiPreview ? <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-200">
               Trải nghiệm giao diện khách quét QR tại bàn:
             </div>
@@ -227,7 +229,13 @@ export default function StaffLoginPage({ onLoginSuccess }) {
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
-          </div>
+          </div> : <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-200">
+              <QrCode className="inline-block w-4 h-4 mr-2" aria-hidden="true" />
+              Kết nối bàn ăn với gian bếp
+            </div>
+            <p>Khách quét mã QR tại bàn để gọi món và theo dõi đơn. Tạo và in mã QR cho từng bàn trong khu vực quản lý.</p>
+          </div>}
         </div>
 
       </div>

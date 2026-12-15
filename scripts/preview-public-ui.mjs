@@ -215,6 +215,7 @@ try {
   await new Promise((resolve, reject) => { api.once('error', reject); api.listen(3001, '127.0.0.1', resolve); });
   vite = await createViteServer({
     root: fileURLToPath(new URL('../apps/web', import.meta.url)),
+    define: { 'import.meta.env.VITE_UI_PREVIEW': JSON.stringify('true') },
     server: { host: '127.0.0.1', port: 5174, strictPort: true, proxy: { '/api': { target: apiOrigin }, '/socket.io': { target: apiOrigin, ws: true } } },
   });
   await vite.listen();
