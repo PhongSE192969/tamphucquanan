@@ -6,6 +6,8 @@
 import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
+import { dbStore } from '../db/repository.js';
+import { SESSION_STATUS } from '@qr-restaurant/shared';
 
 class SocketHub {
   constructor() {
@@ -40,8 +42,16 @@ class SocketHub {
       });
 
       // Cho phép khách hàng tại bàn đăng ký kênh phiên bàn (tableSessionId + accessToken)
-      socket.on('join:table-session', ({ tableSessionId, customerAccessToken }) => {
-        if (!tableSessionId || !customerAccessToken) return;
+      socket.on('join:table-session', (payload) => {
+        const { tableSessionId, customerAccessToken } = payload || {};
+        const session = typeof tableSessionId === 'string' && typeof customerAccessToken === 'string'
+          ? dbStore.state.tableSessions.find((entry) => entry.id === tableSessionId)
+          : null;
+        if (!session || !customerAccessToken || session.customerAccessToken !== customerAccessToken ||
+          [SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(session.status)) {
+          socket.emit('join:table-session:error', { message: 'Phiên truy cập bàn không hợp lệ hoặc đã kết thúc.' });
+          return;
+        }
         socket.join(`session:${tableSessionId}`);
         socket.emit('joined:table-session', { tableSessionId });
       });

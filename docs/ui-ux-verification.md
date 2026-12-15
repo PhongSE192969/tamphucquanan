@@ -43,6 +43,7 @@ Kiểm tra chiều rộng 320, 390, 768 và 1440px:
 
 - Production build: đạt.
 - Unit test tài chính: 8/8 đạt.
+- Test Socket.IO cô lập: 6/6 đạt (`node --test tests/socket-session-access.test.js`), không mở kết nối database. Kiểm tra token đúng/sai, payload thiếu/hỏng, phiên đóng/hủy, kích hoạt phiên và nhận xác nhận thanh toán cuối phiên.
 - Trình duyệt: đã kiểm tra login, thực đơn, tìm kiếm rỗng, giỏ hàng, ghi chú, gửi đơn minh họa và xem hóa đơn; đã kiểm tra hiển thị tại các kích thước kể trên.
 - Database tại 127.0.0.1:5433 không kết nối được. Tương tác giao diện được kiểm tra thêm bằng API minh họa cục bộ, không kết nối database; chưa xác nhận end-to-end thanh toán/VietQR thật.
 
