@@ -72,6 +72,7 @@ export default function CustomerOrderPage() {
   // Payment States
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('CASH'); // 'CASH' | 'VIETQR'
   const [declaredCashInput, setDeclaredCashInput] = useState('');
+  const cashInputEdited = useRef(false);
   const [handoverChecked, setHandoverChecked] = useState(true);
   const [activeVietQr, setActiveVietQr] = useState(null);
 
@@ -125,8 +126,8 @@ export default function CustomerOrderPage() {
           })
         );
       }
-      if (scanRes?.bill?.balanceDueVnd) {
-        setDeclaredCashInput((current) => current || String(scanRes.bill.balanceDueVnd));
+      if (scanRes?.bill?.balanceDueVnd && !cashInputEdited.current) {
+        setDeclaredCashInput(String(scanRes.bill.balanceDueVnd));
       }
     } catch (err) {
       setErrorBanner(err.message);
@@ -318,7 +319,7 @@ export default function CustomerOrderPage() {
   const handleDeclareCashPayment = async (e) => {
     e.preventDefault();
     if (!sessionBundle?.session || submitting) return;
-    const numericCash = Math.trunc(Number(String(declaredCashInput).replace(/[^0-9]/g, '')));
+    if (!cashAmountValid) return;
     setSubmitting(true);
     try {
       const res = await apiRequest('/customer/payments/cash-declaration', {
@@ -329,9 +330,9 @@ export default function CustomerOrderPage() {
         body: {
           tableSessionId: sessionBundle.session.id,
           customerAccessToken: sessionBundle.session.customerAccessToken,
-          declaredCashAmountVnd: numericCash,
+          declaredCashAmountVnd: numericDeclaredCash,
           customerHandoverConfirmed: handoverChecked,
-          idempotencyKey: `cdecl-${sessionBundle.bill.id}-${numericCash}-${Date.now()}`,
+          idempotencyKey: `cdecl-${sessionBundle.bill.id}-${numericDeclaredCash}-${Date.now()}`,
         },
       });
       showToast(res.messageVi, 'success');
@@ -409,7 +410,9 @@ export default function CustomerOrderPage() {
   const cashDeclarationPending = [CASH_DECLARATION_STATUS.DECLARED, CASH_DECLARATION_STATUS.HANDOVER_CLAIMED].includes(latestCashDecl?.status);
   const bankTransferPending = [BANK_TRANSFER_STATUS.PENDING_VERIFICATION, BANK_TRANSFER_STATUS.CUSTOMER_CLAIMED_TRANSFERRED].includes(latestBankTransfer?.status);
 
-  const numericDeclaredCash = Math.trunc(Number(String(declaredCashInput).replace(/[^0-9]/g, ''))) || 0;
+  const declaredCashAmount = Number(declaredCashInput);
+  const cashAmountValid = declaredCashInput.trim() !== '' && Number.isSafeInteger(declaredCashAmount) && declaredCashAmount >= bill?.balanceDueVnd;
+  const numericDeclaredCash = Number.isSafeInteger(declaredCashAmount) && declaredCashAmount >= 0 ? declaredCashAmount : 0;
   const expectedChangePreviewVnd =
     bill && numericDeclaredCash >= bill.balanceDueVnd
       ? numericDeclaredCash - bill.balanceDueVnd
@@ -1098,7 +1101,8 @@ export default function CustomerOrderPage() {
                           type="button"
                           key={amt}
                           aria-pressed={numericDeclaredCash === amt}
-                          onClick={() => setDeclaredCashInput(String(amt))}
+                          disabled={submitting}
+                          onClick={() => { cashInputEdited.current = true; setDeclaredCashInput(String(amt)); }}
                           className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${
                             numericDeclaredCash === amt
                               ? 'bg-amber-600 text-white border-amber-600'
@@ -1119,13 +1123,19 @@ export default function CustomerOrderPage() {
                       id="declared-cash"
                       inputMode="numeric"
                       type="number"
-                      step="1000"
+                      step="1"
                       min={bill.balanceDueVnd}
+                      disabled={submitting}
+                      aria-invalid={!cashAmountValid}
+                      aria-describedby="cash-amount-help"
                       value={declaredCashInput}
-                      onChange={(e) => setDeclaredCashInput(e.target.value)}
+                      onChange={(e) => { cashInputEdited.current = true; setDeclaredCashInput(e.target.value); }}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-bold text-base text-slate-900"
                       required
                     />
+                    <p id="cash-amount-help" className={`cash-amount-help ${cashAmountValid ? '' : 'cash-amount-error'}`}>
+                      {cashAmountValid ? 'Nhập số nguyên VND. Không cần dấu chấm hoặc dấu phẩy.' : `Vui lòng nhập số nguyên VND từ ${formatVnd(bill.balanceDueVnd)} trở lên.`}
+                    </p>
                   </div>
 
                   {/* Bảng đối chiếu Số tiền hóa đơn - Tiền khách đưa - Tiền thừa dự kiến */}
@@ -1136,17 +1146,18 @@ export default function CustomerOrderPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-600">Số tiền mặt quý khách khai báo đưa:</span>
-                      <span className="font-bold text-amber-700">{formatVnd(numericDeclaredCash)}</span>
+                      <span className="font-bold text-amber-700">{cashAmountValid ? formatVnd(numericDeclaredCash) : 'Chưa hợp lệ'}</span>
                     </div>
                     <div className="flex justify-between pt-1.5 border-t border-slate-200 text-sm font-extrabold text-emerald-700">
                       <span>Tiền thừa nhân viên cần thối lại:</span>
-                      <span>{formatVnd(expectedChangePreviewVnd)}</span>
+                      <span>{cashAmountValid ? formatVnd(expectedChangePreviewVnd) : '—'}</span>
                     </div>
                   </div>
 
                   <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
                     <input
                       type="checkbox"
+                      disabled={submitting}
                       checked={handoverChecked}
                       onChange={(e) => setHandoverChecked(e.target.checked)}
                       className="rounded text-amber-600"
@@ -1156,12 +1167,12 @@ export default function CustomerOrderPage() {
 
                   <button
                     type="submit"
-                    disabled={submitting || numericDeclaredCash < bill.balanceDueVnd}
+                    disabled={submitting || !cashAmountValid}
                     className="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white font-bold text-sm shadow-md"
                   >
                     {submitting
                       ? 'Đang gửi khai báo...'
-                      : `Xác nhận khai báo đưa ${formatVnd(numericDeclaredCash)}`}
+                      : cashAmountValid ? `Xác nhận khai báo đưa ${formatVnd(numericDeclaredCash)}` : 'Kiểm tra số tiền khai báo'}
                   </button>
 
                   {/* Hiển thị trạng thái khai báo hiện tại (TUYỆT ĐỐI RÕ RÀNG LÀ ĐANG CHỜ NHÂN VIÊN XÁC NHẬN) */}

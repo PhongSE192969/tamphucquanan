@@ -324,3 +324,6 @@
 }
 .order-card .text-right { flex-shrink: 0; max-width: 38%; }
 .order-card .text-right > .font-bold { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cash-amount-help { font-size: 12px; line-height: 1.7; margin-top: 8px; color: #68775c; }
+.cash-amount-help.cash-amount-error { color: #a23f35; }
+.customer-page #declared-cash[aria-invalid=true] { border-color: #c16a5e; background: #fffaf8; }
