@@ -370,3 +370,10 @@ body:has(.menu-detail-dialog[open]) { overflow: hidden; }
   .menu-detail-photo { height: 150px; }
   .menu-detail-dialog { max-height: calc(100dvh - 24px); }
 }
+.cart-unavailable, .cart-price-update { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; line-height: 1.7; padding: 12px; border-radius: 10px; background: #fff4e1; color: #865d1b; }
+.cart-unavailable svg, .cart-price-update svg { flex-shrink: 0; margin-top: 2px; }
+.cart-quantity-label { display: flex; flex-direction: column; align-items: flex-start; }
+.cart-remove { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: #9c4037; border-radius: 8px; font-size: 12px; }
+.cart-limit-note { color: #6c785f; font-size: 11px; line-height: 1.7; padding-bottom: 12px; }
+.cart-dock > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
+.cart-dock .font-extrabold.text-base { white-space: nowrap; font-variant-numeric: tabular-nums; }

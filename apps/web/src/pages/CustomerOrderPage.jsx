@@ -33,6 +33,7 @@ import {
   Copy,
   LoaderCircle,
   Maximize2,
+  Trash2,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -51,6 +52,9 @@ import {
   BANK_TRANSFER_STATUS_LABELS_VI,
 } from '@qr-restaurant/shared';
 import { apiRequest, getSocket } from '../api/client.js';
+
+// The order API accepts 1–50 units per menu item in one order.
+const MAX_ITEM_QUANTITY = 50;
 
 export default function CustomerOrderPage() {
   const { tableCode = 'A01' } = useParams();
@@ -206,14 +210,23 @@ export default function CustomerOrderPage() {
     );
   }, [menuData.items, selectedCategory, searchQuery]);
 
+  const pricedCart = useMemo(() => cart.map((cartItem) => ({
+    ...cartItem,
+    priceVnd: menuData.items.find((item) => item.id === cartItem.menuItemId)?.priceVnd ?? cartItem.priceVnd,
+  })), [cart, menuData.items]);
+
+  const cartPricesChanged = pricedCart.some((item, index) => item.priceVnd !== cart[index].priceVnd);
   const cartTotalVnd = useMemo(
-    () => cart.reduce((sum, item) => sum + item.priceVnd * item.quantity, 0),
-    [cart]
+    () => pricedCart.reduce((sum, item) => sum + item.priceVnd * item.quantity, 0),
+    [pricedCart]
   );
 
   const cartTotalQty = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart]
+  );
+  const hasUnavailableCartItems = cart.some((cartItem) =>
+    !menuData.items.some((item) => item.id === cartItem.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE)
   );
 
   const selectedMenuItem = menuData.items.find((item) => item.id === selectedMenuItemId) || null;
@@ -236,7 +249,7 @@ export default function CustomerOrderPage() {
       const existing = prev.find((c) => c.menuItemId === menuItem.id);
       if (existing) {
         return prev.map((c) =>
-          c.menuItemId === menuItem.id ? { ...c, quantity: c.quantity + 1 } : c
+          c.menuItemId === menuItem.id ? { ...c, quantity: Math.min(MAX_ITEM_QUANTITY, c.quantity + 1) } : c
         );
       }
       return [
@@ -254,9 +267,10 @@ export default function CustomerOrderPage() {
 
   const updateCartQty = (menuItemId, delta) => {
     if (submitting) return;
+    if (delta > 0 && (isBillLocked || !menuData.items.some((item) => item.id === menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE))) return;
     setCart((prev) =>
       prev
-        .map((c) => (c.menuItemId === menuItemId ? { ...c, quantity: c.quantity + delta } : c))
+        .map((c) => (c.menuItemId === menuItemId ? { ...c, quantity: Math.min(MAX_ITEM_QUANTITY, c.quantity + delta) } : c))
         .filter((c) => c.quantity > 0)
     );
   };
@@ -269,7 +283,7 @@ export default function CustomerOrderPage() {
   };
 
   const handleSubmitOrder = async () => {
-    if (!sessionBundle?.session || cart.length === 0 || submitting) return;
+    if (!sessionBundle?.session || cart.length === 0 || submitting || isBillLocked || hasUnavailableCartItems) return;
     setSubmitting(true);
     try {
       await apiRequest('/customer/orders', {
@@ -577,7 +591,7 @@ export default function CustomerOrderPage() {
           }`}
         >
           <ChefHat className="w-4 h-4" />
-          Món đã gọi ({sessionBundle?.orders?.length || 0})
+          Đơn đã gọi ({sessionBundle?.orders?.length || 0})
         </button>
         <button
           aria-current={activeTab === 'BILL' ? 'page' : undefined}
@@ -735,7 +749,7 @@ export default function CustomerOrderPage() {
                           </span>
                           <button
                             aria-label={`Tăng số lượng ${item.nameVi}`}
-                            disabled={submitting || isBillLocked}
+                            disabled={submitting || isBillLocked || inCart.quantity >= MAX_ITEM_QUANTITY}
                             onClick={() => updateCartQty(item.id, 1)}
                             className="w-7 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 flex items-center justify-center text-white"
                           >
@@ -777,8 +791,10 @@ export default function CustomerOrderPage() {
                 </button>
               </div>
 
+              {cartPricesChanged && <p className="cart-price-update" role="status"><AlertTriangle size={16} aria-hidden="true" />Giá thực đơn vừa cập nhật. Tạm tính dưới đây dùng giá hiện tại; quý khách vui lòng kiểm tra trước khi gửi bếp.</p>}
+
               <div className="space-y-2.5">
-                {cart.map((c) => (
+                {pricedCart.map((c) => (
                   <div key={c.menuItemId} className="cart-item text-xs space-y-1 bg-slate-50 p-2.5 rounded-lg">
                     <div className="flex items-center justify-between font-semibold text-slate-800">
                       <div>
@@ -788,7 +804,12 @@ export default function CustomerOrderPage() {
                       <span className="cart-line-total">{formatVnd(c.priceVnd * c.quantity)}</span>
                     </div>
                     <div className="cart-item-controls">
-                      <span className="text-slate-500">Số lượng</span>
+                      <div className="cart-quantity-label">
+                        <span className="text-slate-500">Số lượng</span>
+                        <button type="button" className="cart-remove" disabled={submitting} aria-label={`Bỏ ${c.nameVi} khỏi giỏ`} onClick={() => setCart((current) => current.filter((item) => item.menuItemId !== c.menuItemId))}>
+                          <Trash2 size={14} aria-hidden="true" /> Bỏ món
+                        </button>
+                      </div>
                       <div className="quantity-control" role="group" aria-label={`Số lượng ${c.nameVi} trong giỏ`}>
                         <button
                           type="button"
@@ -800,11 +821,15 @@ export default function CustomerOrderPage() {
                         <button
                           type="button"
                           aria-label={`Tăng ${c.nameVi} trong giỏ`}
-                          disabled={submitting || isBillLocked}
+                          disabled={submitting || isBillLocked || c.quantity >= MAX_ITEM_QUANTITY || !menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE)}
                           onClick={() => updateCartQty(c.menuItemId, 1)}
                         ><Plus size={16} aria-hidden="true" /></button>
                       </div>
                     </div>
+                    {c.quantity >= MAX_ITEM_QUANTITY && <p className="cart-limit-note">Số lượng tối đa cho mỗi món trong một lần gọi: {MAX_ITEM_QUANTITY}.</p>}
+                    {!menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE) && (
+                      <p className="cart-unavailable" role="status"><AlertTriangle size={16} aria-hidden="true" />Món hiện không khả dụng. Quý khách vui lòng bỏ món khỏi giỏ và chọn món khác.</p>
+                    )}
                     <input
                       type="text"
                       disabled={submitting}
@@ -841,10 +866,10 @@ export default function CustomerOrderPage() {
                 </div>
                 <button
                   onClick={handleSubmitOrder}
-                  disabled={submitting || isBillLocked}
+                  disabled={submitting || isBillLocked || hasUnavailableCartItems}
                   className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold text-sm shadow-md"
                 >
-                  {submitting ? 'Đang gửi đơn...' : 'Gửi Đơn Xuống Bếp'}
+                  {submitting ? 'Đang gửi đơn...' : hasUnavailableCartItems ? 'Kiểm tra món trong giỏ' : 'Gửi Đơn Xuống Bếp'}
                 </button>
               </div>
             </div>
@@ -857,7 +882,7 @@ export default function CustomerOrderPage() {
         <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-labelledby="orders-title" className="customer-panel orders-section p-4 space-y-4">
           <div className="flex items-center justify-between">
             <h2 id="orders-title" className="font-bold text-slate-800 text-sm">
-              Món đã gọi · Bàn {sessionBundle?.table?.tableCode || tableCode}
+              Đơn đã gọi · Bàn {sessionBundle?.table?.tableCode || tableCode}
             </h2>
             <button
               onClick={loadMenuAndSession}
@@ -1378,7 +1403,7 @@ export default function CustomerOrderPage() {
                   <div className="quantity-control" role="group" aria-label={`Số lượng ${selectedMenuItem.nameVi} trong chi tiết món`}>
                     <button type="button" disabled={submitting} aria-label="Giảm số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, -1)}><Minus size={18} aria-hidden="true" /></button>
                     <output aria-live="polite">{selectedItemInCart.quantity}</output>
-                    <button type="button" disabled={submitting || isBillLocked || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE} aria-label="Tăng số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, 1)}><Plus size={18} aria-hidden="true" /></button>
+                    <button type="button" disabled={submitting || isBillLocked || selectedItemInCart.quantity >= MAX_ITEM_QUANTITY || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE} aria-label="Tăng số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, 1)}><Plus size={18} aria-hidden="true" /></button>
                   </div>
                 ) : (
                   <button
@@ -1407,17 +1432,18 @@ export default function CustomerOrderPage() {
               {cartTotalQty}
             </div>
             <div>
-              <div className="text-xs text-slate-300">Giỏ hàng chưa gửi bếp</div>
+              <div className="text-xs text-slate-300">Chưa gửi bếp</div>
               <div className="font-extrabold text-base text-amber-400">
                 {formatVnd(cartTotalVnd)}
               </div>
             </div>
           </div>
           <button
+            aria-label="Xem giỏ hàng"
             onClick={() => { cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); cartRef.current?.focus({ preventScroll: true }); }}
             className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
           >
-            Xem giỏ hàng
+            Xem giỏ <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       )}
