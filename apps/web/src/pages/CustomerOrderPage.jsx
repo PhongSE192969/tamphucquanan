@@ -100,6 +100,13 @@ export default function CustomerOrderPage() {
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   useEffect(() => {
+    const previousTitle = document.title;
+    const section = { MENU: 'Thực đơn', ORDERS: 'Đơn đã gọi', BILL: 'Thanh toán' }[activeTab];
+    document.title = `${section} · Bàn ${tableCode}${menuData.restaurant?.name ? ` · ${menuData.restaurant.name}` : ''}`;
+    return () => { document.title = previousTitle; };
+  }, [activeTab, tableCode, menuData.restaurant?.name]);
+
+  useEffect(() => {
     if (previousTab.current === activeTab) return;
     previousTab.current = activeTab;
     activePanelRef.current?.focus({ preventScroll: true });
@@ -280,6 +287,16 @@ export default function CustomerOrderPage() {
     setCart((prev) =>
       prev.map((c) => (c.menuItemId === menuItemId ? { ...c, specialNoteVi: note } : c))
     );
+  };
+
+  const focusCart = () => {
+    const element = cartRef.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
   };
 
   const handleSubmitOrder = async () => {
@@ -514,9 +531,9 @@ export default function CustomerOrderPage() {
 
         {/* Thanh trạng thái phiên phục vụ */}
         {session && (
-          <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs">
+          <div data-status={session.status} className="session-state mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs">
             <div className="flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span aria-hidden="true" className={`session-dot inline-block w-2 h-2 rounded-full ${session.status === SESSION_STATUS.ACTIVE ? 'animate-pulse' : ''}`} />
               <span>Mã phiên: <strong>{session.sessionCode}</strong></span>
             </div>
             <span className="bg-black/20 px-2.5 py-0.5 rounded-full font-medium">
@@ -830,11 +847,13 @@ export default function CustomerOrderPage() {
                     {!menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE) && (
                       <p className="cart-unavailable" role="status"><AlertTriangle size={16} aria-hidden="true" />Món hiện không khả dụng. Quý khách vui lòng bỏ món khỏi giỏ và chọn món khác.</p>
                     )}
-                    <input
-                      type="text"
+                    <label className="cart-note-label" htmlFor={`cart-note-${c.menuItemId}`}>Ghi chú cho bếp <span>(không bắt buộc)</span></label>
+                    <textarea
+                      id={`cart-note-${c.menuItemId}`}
+                      rows={2}
                       disabled={submitting}
                       aria-label={`Ghi chú cho ${c.nameVi}`}
-                      placeholder="Ghi chú riêng cho món này (VD: Ít cay, không hành...)"
+                      placeholder="Ví dụ: Ít cay, không hành…"
                       value={c.specialNoteVi}
                       onChange={(e) => updateCartItemNote(c.menuItemId, e.target.value)}
                       className="w-full px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-md"
@@ -843,8 +862,10 @@ export default function CustomerOrderPage() {
                 ))}
               </div>
 
-              <input
-                type="text"
+              <label className="cart-note-label" htmlFor="order-note">Yêu cầu chung cho đợt gọi <span>(không bắt buộc)</span></label>
+              <textarea
+                id="order-note"
+                rows={2}
                 disabled={submitting}
                 aria-label="Ghi chú chung cho đợt gọi món"
                 placeholder="Ghi chú chung cho cả đợt gọi món..."
@@ -941,11 +962,11 @@ export default function CustomerOrderPage() {
                       <div
                         key={item.id}
                         className={`flex items-start justify-between text-xs ${
-                          item.status === 'CANCELLED' ? 'line-through text-slate-400' : 'text-slate-800'
+                          item.status === 'CANCELLED' ? 'order-item-cancelled text-slate-500' : 'text-slate-800'
                         }`}
                       >
-                        <div>
-                          <div className="font-semibold">
+                        <div className="order-item-body">
+                          <div className="order-item-name font-semibold">
                             {item.itemNameViSnapshot} x {item.quantity}
                           </div>
                           {item.specialNoteVi && (
@@ -958,7 +979,7 @@ export default function CustomerOrderPage() {
                           )}
                         </div>
                         <div className="text-right">
-                          <div className="font-bold">{formatVnd(item.lineTotalVnd)}</div>
+                          <div className="order-item-total font-bold">{formatVnd(item.lineTotalVnd)}</div>
                           <div className="text-[10px] text-slate-500">
                             {ORDER_STATUS_LABELS_VI[item.status] || item.status}
                           </div>
@@ -1447,7 +1468,7 @@ export default function CustomerOrderPage() {
           </div>
           <button
             aria-label="Xem giỏ hàng"
-            onClick={() => { cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); cartRef.current?.focus({ preventScroll: true }); }}
+            onClick={focusCart}
             className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
           >
             Xem giỏ <ArrowRight size={16} aria-hidden="true" />

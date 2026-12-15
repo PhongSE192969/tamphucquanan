@@ -10,6 +10,7 @@
   --brand: #304b37;
   --accent: #b47930;
   --paper: #faf8f2;
+  --font-display: 'Cambria', Georgia, 'Times New Roman', serif;
   color: #26392d;
   background: var(--paper);
   font-family: 'Segoe UI', system-ui, sans-serif;
@@ -19,12 +20,12 @@
 .customer-page button, .login-page button, .login-page a { transition: background-color .18s, box-shadow .18s, transform .18s; }
 .customer-page button:not(:disabled), .login-page button:not(:disabled) { cursor: pointer; }
 .customer-page button:disabled, .login-page button:disabled { opacity: .5; cursor: not-allowed; }
-.customer-page :is(button,a,input):focus-visible, .login-page :is(button,a,input):focus-visible { outline: 3px solid #b47930; outline-offset: 4px; }
+.customer-page :is(button,a,input,textarea):focus-visible, .login-page :is(button,a,input):focus-visible { outline: 3px solid #b47930; outline-offset: 4px; }
 .customer-page :is(input,button), .login-page :is(input,button) { min-height: 44px; }
-.customer-page input:not([type=checkbox]), .login-page input { font-size: 16px; }
+.customer-page input:not([type=checkbox]), .customer-page textarea, .login-page input { font-size: 16px; }
 .customer-page input[type=checkbox] { min-height: 22px; width: 22px; flex-shrink: 0; accent-color: var(--brand); }
 .customer-page .restaurant-header { position: relative; padding: 24px 32px; background: #304b37; box-shadow: none; }
-.restaurant-header h1 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(21px, 2.8vw, 30px); }
+.restaurant-header h1 { font-family: var(--font-display); font-size: clamp(21px, 2.8vw, 30px); }
 .restaurant-header > div:first-child { gap: 16px; }
 .restaurant-header > div:last-child { flex-wrap: wrap; gap: 8px; }
 .customer-tabs { position: sticky; top: 0; padding: 0 24px; box-shadow: 0 4px 14px #26392d07; }
@@ -33,12 +34,12 @@
 .customer-page > .p-4 { padding: 32px; }
 .menu-welcome { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 38px 42px; border: 1px solid #dedfce; border-radius: 24px; background: radial-gradient(ellipse at 100% 0%, #e0e6ce, transparent 65%), #eef0e3; overflow: hidden; }
 .eyebrow { display: block; font-size: 10px; font-weight: 800; letter-spacing: .18em; color: #6b754f; margin-bottom: 12px; }
-.menu-welcome h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 500; letter-spacing: -.035em; font-size: clamp(30px, 4vw, 48px); line-height: 1.15; }
+.menu-welcome h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: -.035em; font-size: clamp(30px, 4vw, 48px); line-height: 1.15; }
 .menu-welcome p { color: #63715b; font-size: 14px; line-height: 1.8; margin-top: 14px; max-width: 390px; }
 .welcome-link { display: inline-flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 700; margin-top: 24px; }
 .welcome-art { width: 160px; height: 160px; flex-shrink: 0; border-radius: 50%; background: #fbfaf2; border: 10px double #d6ddc6; box-shadow: 12px 16px 0 #304b370b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; transform: rotate(-8deg); }
 .welcome-art svg { width: 28px; height: 28px; color: #b47930; }
-.welcome-art span { font-family: Georgia, serif; text-align: center; font-size: 21px; line-height: 1.2; }
+.welcome-art span { font-family: var(--font-display); text-align: center; font-size: 21px; line-height: 1.2; }
 .menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 22px; }
 .menu-heading .eyebrow { margin-bottom: 6px; }
 .menu-heading h2 { font-size: 25px; font-weight: 750; letter-spacing: -.04em; }
@@ -71,7 +72,7 @@
 .login-page { background: radial-gradient(ellipse at 5% 5%,#dce3d0,transparent 50%), #f4f1e8; padding: 48px 24px; }
 .login-shell { max-width: 1080px; border: 1px solid #e1e4d5; border-radius: 28px; box-shadow: 0 24px 80px #243b2512; }
 .login-story { order: 0; padding: 48px; background: radial-gradient(ellipse at 100% 40%,#56704a,transparent 75%), #263e2e; }
-.login-story h2 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(34px,3.5vw,48px); font-weight: 500; letter-spacing: -.035em; line-height: 1.2; padding: 32px 0 12px; }
+.login-story h2 { font-family: var(--font-display); font-size: clamp(34px,3.5vw,48px); font-weight: 500; letter-spacing: -.035em; line-height: 1.2; padding: 32px 0 12px; }
 .login-story p { font-size: 14px; line-height: 1.9; color: #d5dfc8; }
 .login-story a { min-height: 66px; }
 .login-story .grid-cols-2 { grid-template-columns: 1fr; }
@@ -264,7 +265,7 @@
 .customer-loading { padding: 32px; }
 .loading-message { display: flex; align-items: center; gap: 16px; padding: 20px 0 32px; color: #304b37; }
 .loading-brand { display: flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 18px; background: #e9eedf; flex-shrink: 0; }
-.loading-message h1 { font-family: Georgia, serif; font-size: clamp(22px,3vw,30px); line-height: 1.3; }
+.loading-message h1 { font-family: var(--font-display); font-size: clamp(22px,3vw,30px); line-height: 1.3; }
 .loading-message p { font-size: 13px; color: #6b775e; margin-top: 6px; }
 .loading-message > svg { flex-shrink: 0; margin-left: auto; }
 .loading-placeholder { display: grid; gap: 24px; }
@@ -348,7 +349,7 @@
 .menu-detail-close { position: sticky; top: 12px; z-index: 1; margin: 12px 12px -56px auto; display: flex; align-items: center; justify-content: center; width: 44px; border-radius: 50%; background: white; box-shadow: 0 3px 15px #15291d22; color: #304b37; }
 .menu-detail-photo { display: block; width: 100%; height: 280px; object-fit: cover; background: #eef1e7; }
 .menu-detail-content { padding: 28px; }
-.menu-detail-content h2 { font-family: Georgia,serif; font-size: clamp(24px,3vw,32px); line-height: 1.3; font-weight: 500; letter-spacing: -.025em; }
+.menu-detail-content h2 { font-family: var(--font-display); font-size: clamp(24px,3vw,32px); line-height: 1.3; font-weight: 500; letter-spacing: -.025em; }
 .menu-detail-content > p { margin-top: 16px; font-size: 14px; line-height: 1.8; color: #65745b; }
 .menu-detail-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 20px 0; border-bottom: 1px solid #e9ecdf; }
 .menu-detail-meta > span { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #69765f; }
@@ -381,7 +382,7 @@ body:has(.menu-detail-dialog[open]) { overflow: hidden; }
 .bill-summary .bill-balance { padding-top: 14px; margin-top: 12px; border-top: 1px dashed #dce4d1; }
 .payment-success { padding: 32px 24px; border: 1px solid #b4cfa2; background: radial-gradient(ellipse at 50% 0,#e4efdb,transparent 70%),#f4f8ee; border-radius: 24px; }
 .payment-success > svg { width: 76px; height: 76px; padding: 16px; border-radius: 50%; color: #426d3c; background: #e4efdb; box-shadow: 0 0 0 8px #ecf3e5; margin-bottom: 22px; }
-.payment-success h3 { font-family: Georgia,serif; font-size: 27px; line-height: 1.35; font-weight: 500; color: #304b37; }
+.payment-success h3 { font-family: var(--font-display); font-size: 27px; line-height: 1.35; font-weight: 500; color: #304b37; }
 .payment-success > p { font-size: 13px; line-height: 1.9; color: #5b7350; }
 .payment-success > div { padding: 18px; border-radius: 16px; margin-top: 22px; }
 .payment-success .flex.justify-between { font-size: 12px; line-height: 1.8; padding-block: 4px; }
@@ -394,3 +395,15 @@ body:has(.menu-detail-dialog[open]) { overflow: hidden; }
   .payment-success > div { padding: 12px; }
   .payment-success .flex.justify-between { flex-wrap: wrap; gap: 2px; }
 }
+.session-dot { flex-shrink: 0; background: #edce90; }
+.session-state[data-status=ACTIVE] .session-dot, .session-state[data-status=PAID] .session-dot { background: #89c69c; }
+.session-state[data-status=CLOSED] .session-dot { background: #bcc7b3; }
+.session-state[data-status=CANCELLED] .session-dot { background: #f09c88; }
+.session-state strong { overflow-wrap: anywhere; }
+.cart-note-label { display: block; font-size: 12px; font-weight: 650; color: #455c3c; padding: 4px 0; line-height: 1.7; }
+.cart-note-label > span { font-weight: 400; color: #68775d; }
+.customer-page textarea { min-height: 84px; max-height: 240px; resize: vertical; line-height: 1.6; padding: 12px; border-radius: 12px; border-color: #dfe5d5; }
+.customer-page textarea:disabled { opacity: .65; cursor: not-allowed; }
+.order-item-body { overflow-wrap: anywhere; }
+.order-item-cancelled .order-item-name, .order-item-cancelled .order-item-total { text-decoration: line-through; }
+.demo-accounts > div > button > span:last-child { flex-shrink: 0; min-width: 44px; text-align: center; }

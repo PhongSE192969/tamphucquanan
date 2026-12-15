@@ -2,7 +2,7 @@
 // TRANG ĐĂNG NHẬP NHÂN VIÊN, BẾP, QUẢN LÝ & CHỦ NHÀ HÀNG (100% TIẾNG VIỆT)
 // ============================================================================
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { Utensils, Lock, User, QrCode, ShieldCheck, ArrowRight, Eye, EyeOff, ChevronDown, LoaderCircle } from 'lucide-react';
 import { ROLE_LABELS_VI } from '@qr-restaurant/shared';
@@ -22,6 +22,12 @@ export default function StaffLoginPage({ onLoginSuccess }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = 'Đăng nhập hệ thống · Tâm Phúc';
+    return () => { document.title = previousTitle; };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
