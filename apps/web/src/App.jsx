@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import CustomerOrderPage from './pages/CustomerOrderPage.jsx';
 import StaffLoginPage from './pages/StaffLoginPage.jsx';
 import ManagementDashboardPage from './pages/ManagementDashboardPage.jsx';
+import LandingPage from './pages/LandingPage.jsx';
 import { getStoredStaffUser } from './api/client.js';
 
 export default function App() {
@@ -11,6 +12,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/" element={<LandingPage />} />
         {/* Giao diện Khách hàng quét mã QR tại bàn (Không cần tài khoản) */}
         <Route path="/m/table/:tableCode" element={<CustomerOrderPage />} />
 
@@ -35,8 +37,8 @@ export default function App() {
           }
         />
 
-        {/* Mặc định chuyển hướng về trang đăng nhập & điều hướng nhanh */}
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        {/* Đường dẫn không tồn tại trở về trang chủ. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   );
