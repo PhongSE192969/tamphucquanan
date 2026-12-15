@@ -378,3 +378,19 @@ body:has(.menu-detail-dialog[open]) { overflow: hidden; }
 .cart-limit-note { color: #6c785f; font-size: 11px; line-height: 1.7; padding-bottom: 12px; }
 .cart-dock > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
 .cart-dock .font-extrabold.text-base { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bill-summary .bill-balance { padding-top: 14px; margin-top: 12px; border-top: 1px dashed #dce4d1; }
+.payment-success { padding: 32px 24px; border: 1px solid #b4cfa2; background: radial-gradient(ellipse at 50% 0,#e4efdb,transparent 70%),#f4f8ee; border-radius: 24px; }
+.payment-success > svg { width: 76px; height: 76px; padding: 16px; border-radius: 50%; color: #426d3c; background: #e4efdb; box-shadow: 0 0 0 8px #ecf3e5; margin-bottom: 22px; }
+.payment-success h3 { font-family: Georgia,serif; font-size: 27px; line-height: 1.35; font-weight: 500; color: #304b37; }
+.payment-success > p { font-size: 13px; line-height: 1.9; color: #5b7350; }
+.payment-success > div { padding: 18px; border-radius: 16px; margin-top: 22px; }
+.payment-success .flex.justify-between { font-size: 12px; line-height: 1.8; padding-block: 4px; }
+.payment-success .flex.justify-between > span:last-child { white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.customer-page .bill-no-balance { grid-column: auto; padding: 36px 24px; line-height: 1.8; }
+.bill-no-balance > svg { color: #73825f; }
+.bill-no-balance p { font-size: 13px; }
+@media (width < 360px) {
+  .payment-success { padding: 28px 18px; }
+  .payment-success > div { padding: 12px; }
+  .payment-success .flex.justify-between { flex-wrap: wrap; gap: 2px; }
+}

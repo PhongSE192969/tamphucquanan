@@ -1034,7 +1034,7 @@ export default function CustomerOrderPage() {
                   <span>{formatVnd(bill.paidAmountVnd)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-sm font-bold text-red-700">
+              <div className={`bill-balance flex justify-between text-sm font-bold ${bill.balanceDueVnd > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
                 <span>Số tiền còn phải thanh toán:</span>
                 <span>{formatVnd(bill.balanceDueVnd)}</span>
               </div>
@@ -1043,10 +1043,10 @@ export default function CustomerOrderPage() {
 
           {/* Trạng thái khi ĐÃ THANH TOÁN ĐỦ */}
           {bill.status === BILL_STATUS.PAID ? (
-            <div className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-5 text-center space-y-2">
+            <div className="payment-success bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-5 text-center space-y-2">
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <h3 className="font-extrabold text-emerald-900 text-base">
-                ĐÃ HOÀN TẤT THANH TOÁN
+                Thanh toán hoàn tất
               </h3>
               <p className="text-xs text-emerald-800">
                 Hóa đơn {bill.billCode} ({formatVnd(bill.totalAmountVnd)}) đã được xác nhận thu đủ.
@@ -1069,6 +1069,13 @@ export default function CustomerOrderPage() {
                   </div>
                 </div>
               )}
+            </div>
+          ) : bill.balanceDueVnd <= 0 ? (
+            <div className="bill-no-balance menu-empty">
+              <Receipt size={36} aria-hidden="true" />
+              <h3>Chưa có khoản cần thanh toán</h3>
+              <p>Hóa đơn hiện không có số dư cần thanh toán. Quý khách có thể xem lại các đơn đã gọi.</p>
+              <button type="button" onClick={() => setActiveTab('ORDERS')}>Xem đơn đã gọi</button>
             </div>
           ) : (
             /* CHỌN PHƯƠNG THỨC THANH TOÁN */
