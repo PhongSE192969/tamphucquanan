@@ -1418,6 +1418,7 @@ export default function CustomerOrderPage() {
                         </div>
                       </div>
 
+                      {bankTransferPending ? <>
                       <dl className="bank-details">
                         <div>
                           <dt>Ngân hàng thụ hưởng</dt>
@@ -1471,6 +1472,12 @@ export default function CustomerOrderPage() {
                       <p className="text-[11px] text-slate-500">
                         * Lưu ý: Hóa đơn chỉ được đóng sau khi hệ thống/quản lý xác thực tiền đã vào tài khoản nhà hàng.
                       </p>
+                      </> : (
+                        <div className="qr-unavailable text-sm text-slate-600" role="status">
+                          <strong>{BANK_TRANSFER_STATUS_LABELS_VI[latestBankTransfer.status] || latestBankTransfer.status}</strong>
+                          <p>Thông tin của lần thanh toán trước không còn dùng để chuyển khoản. Vui lòng tải mã mới nếu hóa đơn còn số dư cần thanh toán.</p>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <button
