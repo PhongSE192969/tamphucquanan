@@ -52,56 +52,6 @@ export default function StaffLoginPage({ onLoginSuccess }) {
   return (
     <main className="login-page min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 flex items-center justify-center p-4">
       <div className="login-shell max-w-4xl w-full grid md:grid-cols-2 bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-200">
-        {/* Cột trái: Giới thiệu hệ thống & Truy cập nhanh QR Khách hàng */}
-        <div className="login-story bg-gradient-to-br from-amber-700 to-orange-800 text-white p-8 flex flex-col justify-between">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-full text-xs font-semibold">
-              <Utensils className="w-4 h-4 text-amber-200" />
-              <span>TÂM PHÚC · SMART RESTAURANT</span>
-            </div>
-            <h1 className="text-2xl font-extrabold leading-tight">
-              <span>Trọn vị bữa ăn.</span>
-              <span>Vẹn toàn phục vụ.</span>
-            </h1>
-            <p className="text-xs text-amber-100 leading-relaxed">
-              Từ món ngon trên bàn đến từng ca làm việc, mọi trải nghiệm đều được kết nối trong một không gian vận hành thuận tiện và minh bạch.
-            </p>
-            <div className="login-story-seal" aria-hidden="true">
-              <Utensils />
-              <span>Từ tâm phục vụ</span>
-              <span>Trọn vẹn mỗi ngày</span>
-            </div>
-          </div>
-
-          <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
-            <div className="text-xs font-bold uppercase tracking-wider text-amber-200">
-              Trải nghiệm giao diện khách quét QR tại bàn:
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Link
-                to="/m/table/A01?k=qrtok_a01_8f9e2d1c"
-                className="p-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold flex items-center justify-between transition"
-              >
-                <span className="flex items-center gap-1.5">
-                  <QrCode className="w-4 h-4 text-amber-200" />
-                  Khám phá bàn A01
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-              <Link
-                to="/m/table/A02?k=qrtok_a02_7b6a5c4d"
-                className="p-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold flex items-center justify-between transition"
-              >
-                <span className="flex items-center gap-1.5">
-                  <QrCode className="w-4 h-4 text-amber-200" />
-                  Khám phá bàn A02
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-        </div>
-
         {/* Cột phải: Form đăng nhập nhân viên */}
         <div className="login-form p-8 space-y-5">
           <div className="login-mobile-brand" aria-hidden="true">
@@ -110,9 +60,9 @@ export default function StaffLoginPage({ onLoginSuccess }) {
           </div>
           <div>
             <span className="eyebrow">KHÔNG GIAN NHÂN VIÊN</span>
-            <h2 className="text-xl font-extrabold text-slate-900">
+            <h1 className="text-xl font-extrabold text-slate-900">
               Chào mừng trở lại
-            </h2>
+            </h1>
             <p className="text-xs text-slate-500 mt-1">
               Dành cho Chủ quán, Quản lý, Thu ngân, Phục vụ và Nhân viên Bếp
             </p>
@@ -223,6 +173,57 @@ export default function StaffLoginPage({ onLoginSuccess }) {
             </div>
           </details>
         </div>
+
+        {/* Cột trái: Giới thiệu hệ thống & Truy cập nhanh QR Khách hàng */}
+        <div className="login-story bg-gradient-to-br from-amber-700 to-orange-800 text-white p-8 flex flex-col justify-between">
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-2 bg-white/15 px-3 py-1.5 rounded-full text-xs font-semibold">
+              <Utensils className="w-4 h-4 text-amber-200" />
+              <span>TÂM PHÚC · SMART RESTAURANT</span>
+            </div>
+            <h2 className="text-2xl font-extrabold leading-tight">
+              <span>Trọn vị bữa ăn.</span>
+              <span>Vẹn toàn phục vụ.</span>
+            </h2>
+            <p className="text-xs text-amber-100 leading-relaxed">
+              Từ món ngon trên bàn đến từng ca làm việc, mọi trải nghiệm đều được kết nối trong một không gian vận hành thuận tiện và minh bạch.
+            </p>
+            <div className="login-story-seal" aria-hidden="true">
+              <Utensils />
+              <span>Từ tâm phục vụ</span>
+              <span>Trọn vẹn mỗi ngày</span>
+            </div>
+          </div>
+
+          <div className="space-y-3 pt-6 border-t border-white/20 mt-6">
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-200">
+              Trải nghiệm giao diện khách quét QR tại bàn:
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                to="/m/table/A01?k=qrtok_a01_8f9e2d1c"
+                className="p-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold flex items-center justify-between transition"
+              >
+                <span className="flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-amber-200" />
+                  Khám phá bàn A01
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                to="/m/table/A02?k=qrtok_a02_7b6a5c4d"
+                className="p-3 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold flex items-center justify-between transition"
+              >
+                <span className="flex items-center gap-1.5">
+                  <QrCode className="w-4 h-4 text-amber-200" />
+                  Khám phá bàn A02
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+        </div>
+
       </div>
     </main>
   );
