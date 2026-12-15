@@ -14,20 +14,23 @@ const apiOrigin = 'http://127.0.0.1:3001';
 const webOrigin = 'http://127.0.0.1:5174';
 const seed = buildInitialSeedSnapshot();
 const bundles = new Map();
+const allSessions = new Map();
+let sessionNumber = 0;
 const stats = { startedAt: new Date().toISOString(), events: 0, requests: {} };
 const qrDataUrl = await QRCode.toDataURL('UI PREVIEW ONLY - NOT A PAYMENT CODE');
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function getBundle(tableCode) {
   if (bundles.has(tableCode)) return bundles.get(tableCode);
+  const serial = ++sessionNumber;
   const bill = {
-    id: `preview-bill-${tableCode}`, billCode: `XEM-THU-${tableCode}`, tableCode,
+    id: `preview-bill-${tableCode}-${serial}`, billCode: `XEM-THU-${tableCode}-${serial}`, tableCode,
     status: 'OPEN_DRAFT', subtotalVnd: 350000, totalAmountVnd: 350000,
     discountVnd: 0, paidAmountVnd: 0, balanceDueVnd: 350000,
   };
   const bundle = {
     table: { tableCode },
-    session: { id: `preview-session-${tableCode}`, sessionCode: `PHIEN-${tableCode}`, customerAccessToken: 'preview-only', status: 'ACTIVE' },
+    session: { id: `preview-session-${tableCode}-${serial}`, sessionCode: `PHIEN-${tableCode}-${serial}`, customerAccessToken: `preview-only-${serial}`, status: 'ACTIVE' },
     bill, orders: [], cashDeclarations: [], cashConfirmations: [], bankTransfers: [],
   };
   if (tableCode === 'PAID') {
@@ -52,12 +55,13 @@ function getBundle(tableCode) {
     }));
   }
   bundles.set(tableCode, bundle);
+  allSessions.set(bundle.session.id, bundle);
   return bundle;
 }
 
-function send(response, data, status = 200) {
+function send(response, data, status = 200, code = 'PREVIEW_ERROR') {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(status < 400 ? { success: true, data } : { success: false, error: { message: data } }));
+  response.end(JSON.stringify(status < 400 ? { success: true, data } : { success: false, error: { message: data, code } }));
 }
 
 function sessionFor(body) {
@@ -74,6 +78,33 @@ const api = http.createServer(async (request, response) => {
     for await (const chunk of request) raw += chunk;
     const body = raw ? JSON.parse(raw) : {};
     if (path === '/__preview/stats') return send(response, { ...stats, activeConnections: io.engine.clientsCount });
+    if (path === '/__preview/reconnect' && request.method === 'POST') {
+      for (const socket of io.sockets.sockets.values()) socket.conn.close();
+      return send(response, { reconnecting: true });
+    }
+    if (path === '/__preview/close' && request.method === 'POST') {
+      getBundle(body.tableCode).session.status = 'CLOSED';
+      io.emit('menu:updated', { preview: true });
+      return send(response, { closed: true });
+    }
+    if (path === '/__preview/complete' && request.method === 'POST') {
+      const bundle = getBundle(body.tableCode);
+      if (bundle.bill.status === 'PAID') return send(response, { alreadyCompleted: true });
+      const due = bundle.bill.balanceDueVnd;
+      Object.assign(bundle.bill, { status: 'PAID', balanceDueVnd: 0, paidAmountVnd: bundle.bill.paidAmountVnd + due });
+      bundle.session.status = 'CLOSED';
+      const payload = { billCode: bundle.bill.billCode, tableCode: body.tableCode, billStatus: 'PAID' };
+      if (body.method === 'VIETQR') {
+        payload.transferStatus = 'VERIFIED';
+        payload.balanceDueVnd = 0;
+        io.emit('payment:vietqr_verified', payload);
+      } else {
+        payload.confirmation = { id: `preview-confirm-${bundle.bill.id}`, billId: bundle.bill.id, actualCashReceivedVnd: due + 150000, actualChangeReturnedVnd: 150000, netCashCollectedVnd: due };
+        bundle.cashConfirmations.unshift(payload.confirmation);
+        io.emit('payment:cash_confirmed', payload);
+      }
+      return send(response, { completed: true });
+    }
     if (path === '/__preview/menu' && request.method === 'POST') {
       const item = seed.menuItems.find((entry) => entry.id === body.id);
       if (!item) return send(response, 'Không tìm thấy món minh họa.', 404);
@@ -93,10 +124,18 @@ const api = http.createServer(async (request, response) => {
     if (path === '/api/v1/customer/menu') {
       return send(response, { restaurant: { ...seed.restaurant, name: `XEM THỬ UI · ${seed.restaurant.name}` }, categories: seed.menuCategories, items: seed.menuItems });
     }
-    if (path === '/api/v1/customer/table-session/scan') {
+    if (path === '/api/v1/customer/table-session/scan' && request.method === 'POST') {
       if (body.tableCode === 'SLOW') await delay(12000);
       if (body.tableCode === 'ERROR') return send(response, 'Máy chủ minh họa đang bảo trì. Vui lòng thử lại.', 503);
+      if (['CLOSED', 'CANCELLED'].includes(bundles.get(body.tableCode)?.session.status)) bundles.delete(body.tableCode);
       return send(response, getBundle(body.tableCode));
+    }
+    if (path.startsWith('/api/v1/customer/table-session/') && request.method === 'GET') {
+      const bundle = allSessions.get(decodeURIComponent(path.split('/').at(-1)));
+      if (!bundle) return send(response, 'Phiên minh họa không tồn tại.', 404, 'SESSION_NOT_FOUND');
+      if (request.headers['x-customer-session-token'] !== bundle.session.customerAccessToken) return send(response, 'Token phiên minh họa không hợp lệ.', 403, 'INVALID_SESSION_TOKEN');
+      if (['CLOSED', 'CANCELLED'].includes(bundle.session.status)) return send(response, 'Phiên minh họa đã đóng.', 410, 'SESSION_ALREADY_CLOSED');
+      return send(response, bundle);
     }
     if (path === '/api/v1/auth/login') return send(response, 'Chế độ xem thử UI không đăng nhập vào hệ thống thật.', 503);
     if (path === '/api/v1/customer/orders') {
@@ -149,6 +188,14 @@ const api = http.createServer(async (request, response) => {
 });
 
 const io = new Server(api);
+io.on('connection', (socket) => {
+  socket.on('join:table-session', ({ tableSessionId, customerAccessToken }) => {
+    const bundle = allSessions.get(tableSessionId);
+    if (bundle?.session.customerAccessToken !== customerAccessToken) return;
+    stats.joins = (stats.joins || 0) + 1;
+    socket.join(`session:${tableSessionId}`);
+  });
+});
 const pulse = setInterval(() => {
   stats.events += 1;
   io.emit('menu:updated', { preview: true, sequence: stats.events });

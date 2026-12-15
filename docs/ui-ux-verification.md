@@ -83,3 +83,25 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/menu -Conten
 - Tiền mặt: `350000.5` bị chặn, `500001` hợp lệ và tính tiền thừa đúng; giá trị nhập và ghi chú giữ nguyên qua các sự kiện realtime đã kiểm tra.
 - Đã thử mạng chậm, retry, gửi đơn lỗi giữ giỏ và khóa chỉnh sửa trong lúc đang gửi.
 - Chế độ minh họa chỉ kiểm tra UI/tương tác, không thay thế integration test với database và dịch vụ ngân hàng thật.
+
+## Kiểm tra vòng đời phiên sau thanh toán
+
+Luồng thật đóng phiên ngay khi thu đủ tiền. Màn khách cập nhật bằng API tải phiên có xác thực sau lần quét đầu tiên; không tự quét QR lại khi nhận sự kiện cập nhật. Khi máy chủ xác nhận thanh toán đủ, UI giữ mã hóa đơn/biên lai từ sự kiện đó, không suy ra các số tiền cuối cùng từ bản tạm tính cũ. Nếu chỉ nhận được phản hồi phiên đã đóng, UI hiển thị trạng thái đóng và ngừng gọi món/thanh toán, không tự chuyển sang lượt khách tiếp theo.
+
+Trong chế độ xem thử, mở bàn A02 rồi dùng:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/complete -ContentType application/json -Body '{"tableCode":"A02","method":"CASH"}'
+```
+
+Thay `CASH` bằng `VIETQR` để kiểm tra xác nhận ngân hàng minh họa. Dùng bàn đang mở khác cho mỗi lần thử. Endpoint chỉ đóng dữ liệu minh họa trong bộ nhớ và phát sự kiện, không thu/chuyển tiền thật.
+
+```powershell
+# Mô phỏng phiên đóng khi tab không nhận được xác nhận thanh toán.
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/close -ContentType application/json -Body '{"tableCode":"A03"}'
+
+# Ngắt transport cục bộ để client tự kết nối lại, giữ nguyên dữ liệu minh họa.
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/reconnect -ContentType application/json -Body '{}'
+```
+
+Đã kiểm tra: xác nhận tiền mặt/VietQR chuyển đúng màn hoàn tất; modal món đang mở được đóng; cập nhật thực đơn sau thanh toán không quét lại/tạo phiên mới; phản hồi 410 hiển thị phiên đã đóng mà không khẳng định đã thu tiền; kết nối lại đăng ký kênh phiên và giữ giá trị tiền đang nhập; thông báo xác nhận của bàn khác không thay đổi hóa đơn hiện tại.

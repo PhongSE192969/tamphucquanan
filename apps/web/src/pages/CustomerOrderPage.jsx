@@ -63,6 +63,9 @@ export default function CustomerOrderPage() {
 
   const [menuData, setMenuData] = useState({ restaurant: null, categories: [], items: [] });
   const [sessionBundle, setSessionBundle] = useState(null);
+  const sessionAccessRef = useRef(null);
+  const loadSequenceRef = useRef(0);
+  const [paymentCompletion, setPaymentCompletion] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const toastTimer = useRef(null);
   const cartRef = useRef(null);
@@ -89,13 +92,13 @@ export default function CustomerOrderPage() {
   const [toast, setToast] = useState(null);
   const [errorBanner, setErrorBanner] = useState(null);
 
-  const showToast = (message, type = 'success') => {
+  const showToast = useCallback((message, type = 'success') => {
     setToast({ message, type });
     clearTimeout(toastTimer.current);
     if (type !== 'error') {
       toastTimer.current = setTimeout(() => setToast(null), type === 'warning' ? 8000 : 4500);
     }
-  };
+  }, []);
 
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
@@ -116,11 +119,23 @@ export default function CustomerOrderPage() {
   const storageKey = `qr_cust_session_${tableCode.toUpperCase()}`;
 
   const loadMenuAndSession = useCallback(async () => {
+    const currentSessionIsClosed = () => {
+      const current = sessionAccessRef.current;
+      return current?.closed && current.tableCode === tableCode.trim().toUpperCase() && current.qrToken === qrTokenFromUrl;
+    };
+    const previousAccess = sessionAccessRef.current;
+    const access = previousAccess?.tableCode === tableCode.trim().toUpperCase() && previousAccess.qrToken === qrTokenFromUrl
+      ? previousAccess
+      : null;
+    if (access?.closed) return;
+    const sequence = ++loadSequenceRef.current;
     setRefreshing(true);
     try {
       const [menuRes, scanRes] = await Promise.all([
         apiRequest('/customer/menu'),
-        apiRequest('/customer/table-session/scan', {
+        access ? apiRequest(`/customer/table-session/${encodeURIComponent(access.sessionId)}`, {
+          headers: { 'x-customer-session-token': access.accessToken },
+        }) : apiRequest('/customer/table-session/scan', {
           method: 'POST',
           body: {
             tableCode,
@@ -128,10 +143,20 @@ export default function CustomerOrderPage() {
           },
         }),
       ]);
+      // A response started before the payment event must not reopen the old UI.
+      if (sequence !== loadSequenceRef.current || currentSessionIsClosed()) return;
       setErrorBanner(null);
       setMenuData(menuRes);
       setSessionBundle(scanRes);
       if (scanRes?.session) {
+        sessionAccessRef.current = {
+          tableCode: tableCode.trim().toUpperCase(),
+          qrToken: qrTokenFromUrl,
+          sessionId: scanRes.session.id,
+          accessToken: scanRes.session.customerAccessToken,
+          billCode: scanRes.bill?.billCode,
+          closed: [SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(scanRes.session.status),
+        };
         localStorage.setItem(
           storageKey,
           JSON.stringify({
@@ -144,10 +169,22 @@ export default function CustomerOrderPage() {
         setDeclaredCashInput(String(scanRes.bill.balanceDueVnd));
       }
     } catch (err) {
-      setErrorBanner(err.message);
+      if (sequence !== loadSequenceRef.current || currentSessionIsClosed()) return;
+      if (access && err.code === 'SESSION_ALREADY_CLOSED') {
+        access.closed = true;
+        if (sessionAccessRef.current?.sessionId === access.sessionId) sessionAccessRef.current.closed = true;
+        setErrorBanner(null);
+        setSessionBundle((current) => current?.session?.id === access.sessionId
+          ? { ...current, session: { ...current.session, status: SESSION_STATUS.CLOSED } }
+          : current);
+      } else {
+        setErrorBanner(err.message);
+      }
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (sequence === loadSequenceRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [tableCode, qrTokenFromUrl, storageKey]);
 
@@ -159,14 +196,43 @@ export default function CustomerOrderPage() {
   useEffect(() => {
     if (!sessionBundle?.session?.id) return;
     const socket = getSocket();
-    socket.emit('join:table-session', {
-      tableSessionId: sessionBundle.session.id,
-      customerAccessToken: sessionBundle.session.customerAccessToken,
-    });
-
     const handleRealtimeRefresh = () => {
       loadMenuAndSession();
     };
+    const joinSession = () => {
+      if (sessionAccessRef.current?.closed) return;
+      socket.emit('join:table-session', {
+        tableSessionId: sessionBundle.session.id,
+        customerAccessToken: sessionBundle.session.customerAccessToken,
+      });
+    };
+    const handleConnect = () => {
+      joinSession();
+      handleRealtimeRefresh();
+    };
+    socket.on('connect', handleConnect);
+    if (socket.connected) joinSession();
+
+    const handleConfirmedPayment = (payload, message) => {
+      const access = sessionAccessRef.current;
+      if (!access || typeof payload?.billCode !== 'string' || typeof payload?.tableCode !== 'string') return;
+      if (payload.billCode !== access.billCode || payload.tableCode.toUpperCase() !== access.tableCode) return;
+      if (payload.billStatus === BILL_STATUS.PAID) {
+        access.closed = true;
+        setPaymentCompletion(payload);
+        setErrorBanner(null);
+        setSessionBundle((current) => current?.session?.id === access.sessionId
+          ? { ...current, session: { ...current.session, status: SESSION_STATUS.CLOSED } }
+          : current);
+        menuDialogRef.current?.close();
+        setActiveTab('BILL');
+      } else {
+        handleRealtimeRefresh();
+      }
+      showToast(message, 'success');
+    };
+    const handleCashConfirmed = (payload) => handleConfirmedPayment(payload, 'Nhân viên đã xác nhận thu tiền mặt thành công. Cảm ơn quý khách!');
+    const handleVietQrVerified = (payload) => handleConfirmedPayment(payload, 'Đã xác thực chuyển khoản VietQR thành công. Cảm ơn quý khách!');
 
     socket.on('order:new', handleRealtimeRefresh);
     socket.on('order:status_changed', handleRealtimeRefresh);
@@ -180,33 +246,28 @@ export default function CustomerOrderPage() {
       showToast('Nhân viên đã xác nhận bàn của quý khách!', 'success');
       handleRealtimeRefresh();
     });
-    socket.on('payment:cash_confirmed', () => {
-      showToast('Nhân viên đã xác nhận thu tiền mặt thành công. Cảm ơn quý khách!', 'success');
-      handleRealtimeRefresh();
-    });
+    socket.on('payment:cash_confirmed', handleCashConfirmed);
     socket.on('payment:cash_declaration_rejected', (payload) => {
       showToast(`Thu ngân phản hồi: ${payload.reasonVi}`, 'error');
       handleRealtimeRefresh();
     });
-    socket.on('payment:vietqr_verified', () => {
-      showToast('Đã xác thực chuyển khoản VietQR thành công. Cảm ơn quý khách!', 'success');
-      handleRealtimeRefresh();
-    });
+    socket.on('payment:vietqr_verified', handleVietQrVerified);
     socket.on('bill:unlocked', handleRealtimeRefresh);
 
     return () => {
+      socket.off('connect', handleConnect);
       socket.off('order:new', handleRealtimeRefresh);
       socket.off('order:status_changed', handleRealtimeRefresh);
       socket.off('order:item_cancelled');
       socket.off('menu:availability_changed', handleRealtimeRefresh);
       socket.off('menu:updated', handleRealtimeRefresh);
       socket.off('session:activated');
-      socket.off('payment:cash_confirmed');
+      socket.off('payment:cash_confirmed', handleCashConfirmed);
       socket.off('payment:cash_declaration_rejected');
-      socket.off('payment:vietqr_verified');
+      socket.off('payment:vietqr_verified', handleVietQrVerified);
       socket.off('bill:unlocked', handleRealtimeRefresh);
     };
-  }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, loadMenuAndSession]);
+  }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, loadMenuAndSession, showToast]);
 
   const filteredItems = useMemo(() => {
     const normalize = (value) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
@@ -444,11 +505,13 @@ export default function CustomerOrderPage() {
 
   const bill = sessionBundle?.bill;
   const session = sessionBundle?.session;
+  const confirmedCompletion = paymentCompletion?.billCode === bill?.billCode ? paymentCompletion : null;
+  const isBillPaid = bill?.status === BILL_STATUS.PAID || confirmedCompletion?.billStatus === BILL_STATUS.PAID;
   const isBillLocked = bill?.status === BILL_STATUS.LOCKED_FOR_PAYMENT || session?.status === SESSION_STATUS.PAYMENT_IN_PROGRESS;
   const isSessionFinished = [SESSION_STATUS.PAID, SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(session?.status);
   const isOrderingBlocked = isBillLocked || isSessionFinished;
   const latestCashDecl = sessionBundle?.cashDeclarations?.[0] || null;
-  const latestCashConf = sessionBundle?.cashConfirmations?.[0] || null;
+  const latestCashConf = confirmedCompletion?.confirmation || sessionBundle?.cashConfirmations?.[0] || null;
   const currentBankTransfer = sessionBundle?.bankTransfers?.[0];
   const latestBankTransfer = currentBankTransfer
     ? { ...(activeVietQr?.id === currentBankTransfer.id ? activeVietQr : {}), ...currentBankTransfer }
@@ -1038,16 +1101,16 @@ export default function CustomerOrderPage() {
               </div>
               <span
                 className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                  bill.status === BILL_STATUS.PAID
+                  isBillPaid
                     ? 'bg-emerald-100 text-emerald-800'
                     : 'bg-amber-100 text-amber-800'
                 }`}
               >
-                {BILL_STATUS_LABELS_VI[bill.status] || bill.status}
+                {isBillPaid ? BILL_STATUS_LABELS_VI[BILL_STATUS.PAID] : isSessionFinished ? 'Phiên đã đóng' : BILL_STATUS_LABELS_VI[bill.status] || bill.status}
               </span>
             </div>
 
-            <div className="space-y-1.5 text-xs text-slate-600">
+            {(!isSessionFinished || bill.status === BILL_STATUS.PAID) && <div className="space-y-1.5 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span>Tổng tiền món ăn:</span>
                 <span className="font-semibold text-slate-900">{formatVnd(bill.subtotalVnd)}</span>
@@ -1072,18 +1135,18 @@ export default function CustomerOrderPage() {
                 <span>Số tiền còn phải thanh toán:</span>
                 <span>{formatVnd(bill.balanceDueVnd)}</span>
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* Trạng thái khi ĐÃ THANH TOÁN ĐỦ */}
-          {bill.status === BILL_STATUS.PAID ? (
+          {isBillPaid ? (
             <div className="payment-success bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-5 text-center space-y-2">
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <h3 className="font-extrabold text-emerald-900 text-base">
                 Thanh toán hoàn tất
               </h3>
               <p className="text-xs text-emerald-800">
-                Hóa đơn {bill.billCode} ({formatVnd(bill.totalAmountVnd)}) đã được xác nhận thu đủ.
+                Hóa đơn {bill.billCode}{!confirmedCompletion && ` (${formatVnd(bill.totalAmountVnd)})`} đã được xác nhận thu đủ.
                 Cảm ơn quý khách và hẹn gặp lại!
               </p>
               {latestCashConf && (
@@ -1103,6 +1166,12 @@ export default function CustomerOrderPage() {
                   </div>
                 </div>
               )}
+            </div>
+          ) : isSessionFinished ? (
+            <div className="bill-no-balance menu-empty">
+              <Receipt size={36} aria-hidden="true" />
+              <h3>Phiên phục vụ đã đóng</h3>
+              <p>Không thể tiếp tục thanh toán hoặc gọi món trong phiên này. Vui lòng nhờ nhân viên hỗ trợ nếu cần đối chiếu hóa đơn cuối cùng.</p>
             </div>
           ) : bill.balanceDueVnd <= 0 ? (
             <div className="bill-no-balance menu-empty">
