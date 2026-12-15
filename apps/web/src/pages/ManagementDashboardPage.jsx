@@ -10,8 +10,10 @@
 //   7. Nhân sự, Nhật ký Kiểm toán & Cấu hình Ngân hàng VietQR (Owner-only)
 // ============================================================================
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import StaffWorkspace from '../components/StaffWorkspace.jsx';
+import Pagination, { usePagination } from '../components/Pagination.jsx';
 import {
   LayoutDashboard,
   QrCode,
@@ -32,6 +34,8 @@ import {
   Sparkles,
   ArrowUpRight,
   Lock,
+  Search,
+  X,
 } from 'lucide-react';
 import {
   ROLES,
@@ -65,7 +69,21 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       ? 'PAYMENTS'
       : 'OVERVIEW';
 
-  const [activeSection, setActiveSection] = useState(defaultSection);
+  const [activeSection, setActiveSectionState] = useState(defaultSection);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const qrDialogRef = useRef(null);
+  const paymentDetailRef = useRef(null);
+  const bankConfigInitialized = useRef(false);
+  const setActiveSection = (section) => {
+    setActiveSectionState(section);
+    setSearch('');
+    setStatusFilter('');
+  };
   const [healthInfo, setHealthInfo] = useState(null);
   const [dashboardData, setDashboardData] = useState(null);
   const [tables, setTables] = useState([]);
@@ -134,15 +152,32 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
   // Modal Print QR
   const [qrModalTable, setQrModalTable] = useState(null);
-
-  const notify = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 5000);
+  const closeQrModal = () => {
+    qrDialogRef.current?.close();
+    setQrModalTable(null);
   };
+
+  const notify = useCallback((message, type = 'success') => setToast({ message, type }), []);
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(timeout);
+  }, [toast]);
+  useEffect(() => {
+    if (qrModalTable && !qrDialogRef.current?.open) qrDialogRef.current?.showModal();
+  }, [qrModalTable]);
+  useEffect(() => {
+    if (activeSection !== 'PAYMENTS' || (!selectedBillForCash && !selectedTransferForVerify && !selectedBillForRefund)) return;
+    const form = paymentDetailRef.current?.querySelector('form');
+    form?.scrollIntoView({ block: 'start', behavior: 'auto' });
+    form?.querySelector('input, select')?.focus({ preventScroll: true });
+  }, [activeSection, selectedBillForCash, selectedTransferForVerify, selectedBillForRefund]);
 
   const isManagerOrOwner = [ROLES.OWNER, ROLES.MANAGER].includes(user.roleCode);
 
   const loadAllData = useCallback(async () => {
+    setRefreshing(true);
+    setLoadError('');
     try {
       const promises = [
         apiRequest('/health'),
@@ -162,8 +197,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       if (user.roleCode !== ROLES.KITCHEN_STAFF) {
         const shiftsRes = await apiRequest('/shifts');
         setShiftsData(shiftsRes);
-        if (shiftsRes.activeShift && !actualCountedCashInput) {
-          setActualCountedCashInput(String(shiftsRes.activeShift.expectedClosingCashVnd));
+        if (shiftsRes.activeShift) {
+          setActualCountedCashInput((current) => current || String(shiftsRes.activeShift.expectedClosingCashVnd));
         }
       }
 
@@ -178,16 +213,21 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         setEmployees(empRes.employees || []);
         setAuditLogs(audRes.auditLogs || []);
         setSettingsData(setRes);
-        if (setRes.activeBankConfig && !bankAccNumberInput) {
+        if (setRes.activeBankConfig && !bankConfigInitialized.current) {
+          bankConfigInitialized.current = true;
           setBankBinInput(setRes.activeBankConfig.bankBin);
           setBankAccNumberInput(setRes.activeBankConfig.accountNumber);
           setBankHolderInput(setRes.activeBankConfig.accountHolderName);
         }
       }
+      setLastUpdated(new Date());
     } catch (err) {
-      notify(err.message, 'error');
+      setLoadError(err.message || 'Không thể tải dữ liệu. Vui lòng thử lại.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
     }
-  }, [user.roleCode, isManagerOrOwner, actualCountedCashInput, bankAccNumberInput]);
+  }, [user.roleCode, isManagerOrOwner]);
 
   useEffect(() => {
     loadAllData();
@@ -320,6 +360,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
     const bill = tableObj.activeBill;
     const decl = tableObj.pendingCashDeclaration;
     if (!bill) return;
+    setSelectedTransferForVerify(null);
+    setSelectedBillForRefund(null);
     setSelectedBillForCash({
       bill,
       declaration: decl,
@@ -517,7 +559,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         method: 'PATCH',
       });
       notify('Đã xoay khóa bảo mật và tạo lại mã QR mới cho bàn!', 'success');
-      setQrModalTable(null);
+      closeQrModal();
       await loadAllData();
     } catch (err) {
       notify(err.message, 'error');
@@ -719,31 +761,67 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
   const navItems = [
     ...(isManagerOrOwner
-      ? [{ id: 'OVERVIEW', label: 'Tổng quan & Tài chính', icon: LayoutDashboard }]
+      ? [{ id: 'OVERVIEW', label: 'Tổng quan', icon: LayoutDashboard }]
       : []),
-    { id: 'TABLES', label: 'Sơ đồ Bàn & Mã QR', icon: QrCode },
+    { id: 'TABLES', label: 'Bàn & mã QR', icon: QrCode },
     ...(user.roleCode !== ROLES.KITCHEN_STAFF
-      ? [{ id: 'PAYMENTS', label: 'Thu ngân & Thanh toán', icon: Banknote }]
+      ? [{ id: 'PAYMENTS', label: 'Thu ngân', icon: Banknote }]
       : []),
-    { id: 'KITCHEN', label: 'Màn hình Bếp (KDS)', icon: ChefHat },
-    { id: 'MENU', label: 'Thực đơn & Tình trạng món', icon: UtensilsCrossed },
+    { id: 'KITCHEN', label: 'Bếp', icon: ChefHat },
+    { id: 'MENU', label: 'Thực đơn', icon: UtensilsCrossed },
     ...(user.roleCode !== ROLES.KITCHEN_STAFF
-      ? [{ id: 'SHIFTS', label: 'Ca & Đối soát Két tiền', icon: Vault }]
+      ? [{ id: 'SHIFTS', label: 'Ca làm việc', icon: Vault }]
       : []),
     ...(isManagerOrOwner
-      ? [{ id: 'ADMIN', label: 'Nhật ký Audit & Ngân hàng', icon: ShieldAlert }]
+      ? [{ id: 'ADMIN', label: 'Nhân sự & hệ thống', icon: ShieldAlert }]
       : []),
   ];
 
   const activeShift = shiftsData.activeShift;
   const metrics = dashboardData?.metrics;
 
+  const normalize = (value) => String(value ?? '').toLocaleLowerCase('vi-VN').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  const matches = (...values) => normalize(values.join(' ')).includes(normalize(search.trim()));
+  const resetKey = `${activeSection}:${search}:${statusFilter}`;
+  const tableRows = tables.filter((table) => matches(table.tableCode, table.tableNameVi, table.areaNameVi) && (!statusFilter || table.status === statusFilter));
+  const orderRows = orders.filter((order) => matches(order.orderCode, order.tableCode, ...order.items.map((item) => item.itemNameViSnapshot)) && (!statusFilter || order.status === statusFilter));
+  const menuRows = menuAdmin.items.filter((item) => matches(item.nameVi, item.sku, item.categoryNameVi) && (!statusFilter || item.availabilityStatus === statusFilter));
+  const pendingBills = tables.filter((table) => table.activeBill?.balanceDueVnd > 0 && matches(table.tableNameVi, table.tableCode, table.activeBill.billCode));
+  const tablePages = usePagination(tableRows, 6, resetKey);
+  const orderPages = usePagination(orderRows, 6, resetKey);
+  const menuPages = usePagination(menuRows, 6, resetKey);
+  const pendingPages = usePagination(pendingBills, 6, resetKey);
+  const settledPages = usePagination((dashboardData?.settledBills || []).filter((bill) => matches(bill.billCode, bill.tableCode)), 6, resetKey);
+  const shiftPages = usePagination(shiftsData.shifts.filter((shift) => matches(shift.shiftCode, shift.shiftNameVi, shift.responsibleCashierName)), 6, resetKey);
+  const employeePages = usePagination(employees.filter((employee) => matches(employee.fullName, employee.username, ROLE_LABELS_VI[employee.roleCode])), 6, resetKey);
+  const auditPages = usePagination(auditLogs.filter((log) => matches(log.actionCode, log.entityType, log.reasonVi, ROLE_LABELS_VI[log.actorRole])), 6, resetKey);
+  const exceptionPages = usePagination(dashboardData?.financialExceptions || [], 3, activeSection);
+  const revenuePages = usePagination(dashboardData?.revenueByMenuItem || [], 3, activeSection);
+  const staffRevenuePages = usePagination(dashboardData?.revenueByEmployee || [], 3, activeSection);
+  const ledgerPages = usePagination(dashboardData?.recentLedgerEntries || [], 6, activeSection);
+  const sectionDescriptions = {
+    OVERVIEW: 'Theo dõi doanh thu, dòng tiền và các khoản cần đối soát.',
+    TABLES: 'Quản lý bàn, phiên phục vụ và mã QR đặt món.',
+    PAYMENTS: isManagerOrOwner ? 'Theo dõi hóa đơn, xác nhận thu tiền và xử lý hoàn tiền.' : 'Theo dõi hóa đơn và xác nhận tiền mặt đã nhận.',
+    KITCHEN: 'Nhận đơn và cập nhật tiến độ chế biến theo từng bàn.',
+    MENU: 'Cập nhật thực đơn và tình trạng phục vụ của từng món.',
+    SHIFTS: 'Mở ca, theo dõi thu chi và đối soát tiền cuối ca.',
+    ADMIN: 'Tra cứu nhân sự, nhật ký hoạt động và cấu hình nhà hàng.',
+  };
+  const sectionCounts = { TABLES: tableRows.length, PAYMENTS: pendingBills.length, KITCHEN: orderRows.length, MENU: menuRows.length, SHIFTS: shiftPages.total, ADMIN: employeePages.total };
+  const filterOptions = activeSection === 'TABLES' ? TABLE_STATUS_LABELS_VI : activeSection === 'KITCHEN' ? ORDER_STATUS_LABELS_VI : activeSection === 'MENU' ? MENU_AVAILABILITY_LABELS_VI : null;
+  const emptyList = (message) => <div className="staff-empty"><CheckCircle2 size={26} aria-hidden="true" /><strong>{message}</strong><span>{search || statusFilter ? 'Thử từ khóa khác hoặc bỏ bộ lọc.' : 'Dữ liệu mới sẽ xuất hiện tại đây khi có hoạt động.'}</span>{(search || statusFilter) && <button type="button" onClick={() => { setSearch(''); setStatusFilter(''); }}>Xóa bộ lọc</button>}</div>;
+
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col">
+    <StaffWorkspace user={user} items={navItems} activeSection={activeSection} onNavigate={setActiveSection}
+      activeShift={activeShift} refreshing={refreshing} lastUpdated={lastUpdated} onRefresh={loadAllData}
+      onLogout={() => { setStoredStaffAuth(null, null); onLogout(); }} customerTable={tables[0]}>
+
       {/* Toast thông báo */}
       {toast && (
         <div
-          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl text-xs font-bold max-w-md flex items-center gap-2 ${
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={`staff-toast fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-xl text-xs font-bold max-w-md flex items-center gap-2 ${
             toast.type === 'error'
               ? 'bg-red-600 text-white'
               : toast.type === 'warning'
@@ -756,93 +834,28 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         </div>
       )}
 
-      {/* Top Navigation Bar */}
-      <header className="bg-slate-900 text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-md">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-600 flex items-center justify-center font-extrabold text-white">
-            QR
-          </div>
-          <div>
-            <div className="font-extrabold text-sm tracking-tight flex items-center gap-2">
-              <span>QR SMART RESTAURANT — QUẢN TRỊ & ĐỐI SOÁT</span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                {ROLE_LABELS_VI[user.roleCode]}
-              </span>
-            </div>
-            <div className="text-[11px] text-slate-400 flex items-center gap-3">
-              <span>Nhân sự: <strong>{user.fullName}</strong> ({user.username})</span>
-              {activeShift ? (
-                <span className="text-emerald-400">
-                  • Ca đang mở: <strong>{activeShift.shiftCode}</strong> (Két lý thuyết:{' '}
-                  <strong>{formatVnd(activeShift.expectedClosingCashVnd)}</strong>)
-                </span>
-              ) : (
-                <span className="text-red-400 font-semibold">• Chưa có ca làm việc đang mở</span>
-              )}
-            </div>
-          </div>
+      <div className="staff-page-heading">
+        <div><div className="staff-eyebrow">ĐIỀU HÀNH NHÀ HÀNG <span>/</span> {ROLE_LABELS_VI[user.roleCode]}</div>
+          <h1>{navItems.find((item) => item.id === activeSection)?.label}{sectionCounts[activeSection] !== undefined && <span className="staff-count">{sectionCounts[activeSection]}</span>}</h1>
+          <p>{sectionDescriptions[activeSection]}</p>
         </div>
-
-        <div className="flex items-center gap-2.5">
-          <Link
-            to="/m/table/A01?k=qrtok_a01_8f9e2d1c"
-            target="_blank"
-            className="px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/30 text-xs font-semibold flex items-center gap-1.5"
-          >
-            <ExternalLink className="w-3.5 h-3.5" />
-            Mở Web Khách Quét QR (Bàn A01)
-          </Link>
-          <button
-            onClick={loadAllData}
-            className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200"
-            title="Làm mới dữ liệu"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => {
-              setStoredStaffAuth(null, null);
-              onLogout();
-            }}
-            className="px-3 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600/30 text-red-300 border border-red-500/30 text-xs font-semibold flex items-center gap-1"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Đăng xuất
-          </button>
-        </div>
-      </header>
-
-      {/* Navigation Tabs */}
-      <div className="bg-white border-b border-slate-200 px-6 flex gap-1 overflow-x-auto sticky top-0 z-20 shadow-2xs">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
-          return (
-            <button
-              key={item.id}
-              onClick={() => setActiveSection(item.id)}
-              className={`px-4 py-3 text-xs font-bold border-b-2 flex items-center gap-2 whitespace-nowrap transition ${
-                isActive
-                  ? 'border-amber-600 text-amber-700 bg-amber-50/50'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Icon className="w-4 h-4" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+        <div className="staff-live"><span className={loadError ? 'is-offline' : ''} />{refreshing ? 'Đang cập nhật…' : loadError ? 'Cần kết nối lại' : lastUpdated ? `Cập nhật ${lastUpdated.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : 'Đang kết nối…'}</div>
       </div>
-
-      {/* Main Content Area */}
-      <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
+      {activeSection !== 'OVERVIEW' && <div className="staff-toolbar">
+        <label className="staff-search"><Search size={18} aria-hidden="true" /><input aria-label={`Tìm kiếm ${navItems.find((item) => item.id === activeSection)?.label.toLowerCase()}`} placeholder={activeSection === 'ADMIN' ? 'Tìm nhân sự, hành động, đối tượng…' : 'Tìm tên, mã hoặc bàn…'} value={search} onChange={(event) => setSearch(event.target.value)} />{search && <button type="button" aria-label="Xóa tìm kiếm" onClick={() => setSearch('')}><X size={16} /></button>}</label>
+        {filterOptions && <select aria-label="Lọc trạng thái" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">Tất cả trạng thái</option>{Object.entries(filterOptions).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>}
+        {(search || statusFilter) && <button type="button" className="staff-clear-filter" onClick={() => { setSearch(''); setStatusFilter(''); }}>Xóa bộ lọc</button>}
+      </div>}
+      {loadError && <div className="staff-load-error" role="alert"><AlertTriangle size={20} /><div><strong>Không thể cập nhật dữ liệu</strong><p>{loadError}</p>{lastUpdated && <small>Đang hiển thị dữ liệu ở lần cập nhật thành công gần nhất.</small>}</div><button type="button" onClick={loadAllData} disabled={refreshing}>Thử lại</button></div>}
+      {loading && <div className="staff-loading" role="status"><RefreshCw className="staff-spin" size={22} /><span>Đang tải dữ liệu nhà hàng…</span></div>}
+      <div className="staff-section" hidden={loading || Boolean(loadError && !lastUpdated)}>
         {/* ====================================================================
             PHÂN HỆ 1: TỔNG QUAN & TÀI CHÍNH CHỦ QUÁN (OWNER FINANCIAL DASHBOARD)
            ==================================================================== */}
         {activeSection === 'OVERVIEW' && metrics && (
           <div className="space-y-6">
             {/* 5 Chỉ số tài chính tách biệt chuẩn kế toán */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <div className="staff-metrics">
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
                 <div className="text-xs font-semibold text-slate-500">
                   1. Doanh thu bán hàng ròng
@@ -907,20 +920,18 @@ export default function ManagementDashboardPage({ user, onLogout }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Cảnh báo Ngoại lệ Tài chính & Chênh lệch */}
+            <div className="staff-overview-grid">
+              {/* Cảnh báo đối soát */}
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
                 <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  Cảnh báo Ngoại lệ Tài chính & Chênh lệch ({dashboardData.financialExceptions.length})
+                  Cảnh báo đối soát ({dashboardData.financialExceptions.length})
                 </h3>
                 {dashboardData.financialExceptions.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">
-                    Chưa phát hiện chênh lệch khai báo hoặc lệch két tiền nào.
-                  </p>
+                  emptyList('Chưa ghi nhận chênh lệch')
                 ) : (
-                  <div className="space-y-2.5 max-h-80 overflow-y-auto">
-                    {dashboardData.financialExceptions.map((ex) => (
+                  <div className="space-y-2.5">
+                    {exceptionPages.rows.map((ex) => (
                       <div
                         key={ex.id}
                         className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1"
@@ -937,6 +948,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </div>
                       </div>
                     ))}
+                    <Pagination pagination={exceptionPages} label="cảnh báo" sizes={[3, 6, 12]} />
                   </div>
                 )}
               </div>
@@ -946,8 +958,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 <h3 className="font-extrabold text-slate-900 text-sm">
                   Doanh thu theo món ăn bán chạy
                 </h3>
-                <div className="space-y-2.5 max-h-80 overflow-y-auto">
-                  {dashboardData.revenueByMenuItem.map((item) => (
+                <div className="space-y-2.5">
+                  {!revenuePages.total && emptyList('Chưa có doanh thu theo món')}
+                  {revenuePages.rows.map((item) => (
                     <div
                       key={item.menuItemId}
                       className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-slate-50 border border-slate-100"
@@ -964,15 +977,17 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </div>
                   ))}
                 </div>
+                <Pagination pagination={revenuePages} label="doanh thu theo món" sizes={[3, 6, 12]} />
               </div>
 
               {/* Hiệu suất & Đối soát theo Nhân viên */}
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
                 <h3 className="font-extrabold text-slate-900 text-sm">
-                  Thống kê Thu tiền & Chênh lệch theo Nhân viên
+                  Thu tiền theo nhân sự
                 </h3>
-                <div className="space-y-2.5 max-h-80 overflow-y-auto">
-                  {dashboardData.revenueByEmployee.map((emp) => (
+                <div className="space-y-2.5">
+                  {!staffRevenuePages.total && emptyList('Chưa có số liệu theo nhân sự')}
+                  {staffRevenuePages.rows.map((emp) => (
                     <div
                       key={emp.userId}
                       className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs space-y-1"
@@ -1003,13 +1018,13 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </div>
                   ))}
                 </div>
+                <Pagination pagination={staffRevenuePages} label="thu tiền theo nhân viên" sizes={[3, 6, 12]} />
               </div>
-            </div>
 
             {/* Sổ cái tài chính bất biến (Append-only Financial Ledger) */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
+            <div className="staff-ledger-card bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
               <h3 className="font-extrabold text-slate-900 text-sm">
-                Sổ Cái Tài Chính Bất Biến (Append-Only Financial Ledger)
+                Sổ cái tài chính
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
@@ -1031,7 +1046,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </td>
                       </tr>
                     ) : (
-                      dashboardData.recentLedgerEntries.map((entry) => (
+                      ledgerPages.rows.map((entry) => (
                         <tr key={entry.id} className="hover:bg-slate-50">
                           <td className="p-2.5 font-mono font-bold">{entry.entryCode}</td>
                           <td className="p-2.5 text-slate-500">
@@ -1054,6 +1069,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </tbody>
                 </table>
               </div>
+              <Pagination pagination={ledgerPages} label="sổ cái" />
+            </div>
             </div>
           </div>
         )}
@@ -1066,10 +1083,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
             <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">
-                  Sơ Đồ Bàn Ăn, Quản Lý Phiên Phục Vụ & In Mã QR Bàn ({tables.length} Bàn)
+                  Danh sách bàn ({tables.length} Bàn)
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Mỗi bàn có mã QR cố định kèm khóa bảo mật riêng, tách biệt hoàn toàn với từng Phiên phục vụ (TableSession) của khách.
+                  Mở mã QR để in hoặc truy cập giao diện gọi món của từng bàn.
                 </p>
               </div>
 
@@ -1078,7 +1095,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   <input
                     type="text"
                     placeholder="Mã bàn (VD: A06)"
-                    value={newTableCode}
+                    aria-label="Mã bàn mới" value={newTableCode}
                     onChange={(e) => setNewTableCode(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold w-32"
                     required
@@ -1086,7 +1103,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   <input
                     type="text"
                     placeholder="Khu vực (VD: Sân vườn)"
-                    value={newTableArea}
+                    aria-label="Khu vực bàn mới" value={newTableArea}
                     onChange={(e) => setNewTableArea(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg border border-slate-300 w-44"
                   />
@@ -1095,7 +1112,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     min="1"
                     max="30"
                     placeholder="Số ghế"
-                    value={newTableSeats}
+                    aria-label="Số ghế bàn mới" value={newTableSeats}
                     onChange={(e) => setNewTableSeats(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg border border-slate-300 w-20"
                   />
@@ -1111,8 +1128,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-              {tables.map((t) => {
+            {!tablePages.total && emptyList('Không tìm thấy bàn phù hợp')}
+            <div className="staff-table-grid">
+              {tablePages.rows.map((t) => {
                 const isOccupied = t.status !== 'IDLE';
                 const sess = t.activeSession;
                 const bill = t.activeBill;
@@ -1208,7 +1226,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
                       <div className="grid grid-cols-2 gap-1.5">
                         <button
-                          onClick={() => setQrModalTable(t)}
+                          aria-label={`Mở mã QR ${t.tableNameVi}`} onClick={() => setQrModalTable(t)}
                           className="py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1"
                         >
                           <QrCode className="w-3.5 h-3.5" />
@@ -1228,6 +1246,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 );
               })}
             </div>
+            <Pagination pagination={tablePages} label="bàn" />
           </div>
         )}
 
@@ -1236,7 +1255,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
            ==================================================================== */}
         {activeSection === 'PAYMENTS' && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className={`staff-payment-grid ${selectedBillForCash || selectedTransferForVerify || isManagerOrOwner ? 'has-detail' : ''}`}>
               {/* CỘT TRÁI: DANH SÁCH HÓA ĐƠN ĐANG CHỜ THU TIỀN */}
               <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
                 <h2 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
@@ -1244,15 +1263,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   Hóa đơn đang mở & Yêu cầu thanh toán tại bàn
                 </h2>
 
-                {tables.filter((t) => t.activeBill && t.activeBill.balanceDueVnd > 0).length === 0 ? (
-                  <p className="text-xs text-slate-500 py-8 text-center">
-                    Hiện không có bàn nào còn số dư chờ thanh toán.
-                  </p>
+                {pendingPages.total === 0 ? (
+                  emptyList(search ? 'Không tìm thấy hóa đơn phù hợp' : 'Không có hóa đơn chờ thanh toán')
                 ) : (
                   <div className="space-y-3">
-                    {tables
-                      .filter((t) => t.activeBill && t.activeBill.balanceDueVnd > 0)
-                      .map((t) => {
+                    {pendingPages.rows.map((t) => {
                         const bill = t.activeBill;
                         const decl = t.pendingCashDeclaration;
                         const bt = t.pendingBankTransfer;
@@ -1325,9 +1340,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                               {bt && isManagerOrOwner && (
                                 <button
                                   onClick={() => {
+                                    setSelectedBillForCash(null);
+                                    setSelectedBillForRefund(null);
                                     setSelectedTransferForVerify(bt);
                                     setVerifiedBankAmountInput(String(bt.expectedAmountVnd));
-                                    setExternalBankTxnIdInput(`VCB${Date.now().toString().slice(-6)}`);
+                                    setExternalBankTxnIdInput('');
                                   }}
                                   className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
                                 >
@@ -1347,12 +1364,13 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           </div>
                         );
                       })}
+                    <Pagination pagination={pendingPages} label="hóa đơn chờ thu" />
                   </div>
                 )}
               </div>
 
               {/* CỘT PHẢI: FORM BƯỚC 2 XÁC NHẬN THU TIỀN MẶT HOẶC XÁC THỰC VIETQR */}
-              <div className="space-y-6">
+              <div ref={paymentDetailRef} className="staff-payment-detail space-y-6" hidden={!selectedBillForCash && !selectedTransferForVerify && !isManagerOrOwner}>
                 {selectedBillForCash && (
                   <form
                     onSubmit={handleConfirmStaffCash}
@@ -1396,10 +1414,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label htmlFor="staff-cashReceivedInput" className="block text-xs font-bold text-slate-700 mb-1">
                           Số tiền mặt thực nhận (VND):
                         </label>
-                        <input
+                        <input id="staff-cashReceivedInput"
                           type="number"
                           step="1000"
                           value={cashReceivedInput}
@@ -1418,10 +1436,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label htmlFor="staff-cashChangeInput" className="block text-xs font-bold text-slate-700 mb-1">
                           Tiền thừa đã thối lại khách (VND):
                         </label>
-                        <input
+                        <input id="staff-cashChangeInput"
                           type="number"
                           step="1000"
                           value={cashChangeInput}
@@ -1463,7 +1481,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             khai báo gốc của khách sẽ được giữ nguyên trong lịch sử kiểm toán. Vui
                             lòng chọn lý do giải trình:
                           </p>
-                          <select
+                          <select aria-label="Lý do chênh lệch tiền mặt"
                             value={discrepancyReasonCode}
                             onChange={(e) => setDiscrepancyReasonCode(e.target.value)}
                             className="w-full px-3 py-2 rounded-lg border border-red-300 bg-white font-semibold"
@@ -1474,7 +1492,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                               </option>
                             ))}
                           </select>
-                          <input
+                          <input aria-label="Giải trình chênh lệch tiền mặt"
                             type="text"
                             placeholder="Nhập giải trình chi tiết (Bắt buộc ít nhất 5 ký tự)..."
                             value={discrepancyExplanation}
@@ -1545,10 +1563,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label htmlFor="staff-verifiedBankAmountInput" className="block text-xs font-bold text-slate-700 mb-1">
                           Số tiền thực nhận trên App Ngân hàng (VND):
                         </label>
-                        <input
+                        <input id="staff-verifiedBankAmountInput"
                           type="number"
                           value={verifiedBankAmountInput}
                           onChange={(e) => setVerifiedBankAmountInput(e.target.value)}
@@ -1557,10 +1575,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label htmlFor="staff-externalBankTxnIdInput" className="block text-xs font-bold text-slate-700 mb-1">
                           Mã tham chiếu giao dịch Ngân hàng:
                         </label>
-                        <input
+                        <input id="staff-externalBankTxnIdInput"
                           type="text"
                           value={externalBankTxnIdInput}
                           onChange={(e) => setExternalBankTxnIdInput(e.target.value)}
@@ -1582,7 +1600,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           )}
                           . Chọn phương thức xử lý tiền thừa:
                         </div>
-                        <select
+                        <select aria-label="Cách xử lý khoản thanh toán thừa"
                           value={overpaymentResolution}
                           onChange={(e) => setOverpaymentResolution(e.target.value)}
                           className="w-full px-3 py-1.5 rounded-lg border border-blue-300 bg-white font-semibold"
@@ -1597,7 +1615,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                       </div>
                     )}
 
-                    <input
+                    <input aria-label="Ghi chú xác minh chuyển khoản"
                       type="text"
                       placeholder="Ghi chú đối chiếu ngân hàng..."
                       value={bankVerifyNoteInput}
@@ -1629,13 +1647,13 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 {isManagerOrOwner && dashboardData && (
                   <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
                     <h3 className="font-extrabold text-slate-900 text-sm">
-                      Hóa đơn đã thanh toán & Nghiệp vụ Hoàn tiền (Refund)
+                      Lịch sử thanh toán & hoàn tiền
                     </h3>
-                    {dashboardData.settledBills.length === 0 ? (
+                    {settledPages.total === 0 ? (
                       <p className="text-xs text-slate-500">Chưa có hóa đơn đã tất toán.</p>
                     ) : (
-                      <div className="space-y-2 max-h-64 overflow-y-auto">
-                        {dashboardData.settledBills.map((b) => (
+                      <div className="space-y-2">
+                        {settledPages.rows.map((b) => (
                           <div
                             key={b.id}
                             className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
@@ -1653,6 +1671,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             {b.paidAmountVnd > (b.refundedAmountVnd || 0) && (
                               <button
                                 onClick={() => {
+                                  setSelectedBillForCash(null);
+                                  setSelectedTransferForVerify(null);
                                   setSelectedBillForRefund(b);
                                   setRefundAmountInput(
                                     String(b.paidAmountVnd - (b.refundedAmountVnd || 0))
@@ -1665,6 +1685,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             )}
                           </div>
                         ))}
+                        <Pagination pagination={settledPages} label="hóa đơn đã thanh toán" />
                       </div>
                     )}
 
@@ -1677,7 +1698,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           Hoàn tiền sau thanh toán cho hóa đơn {selectedBillForRefund.billCode}
                         </div>
                         <div className="grid grid-cols-2 gap-2">
-                          <input
+                          <input aria-label="Số tiền hoàn"
                             type="number"
                             value={refundAmountInput}
                             onChange={(e) => setRefundAmountInput(e.target.value)}
@@ -1685,7 +1706,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             placeholder="Số tiền hoàn"
                             required
                           />
-                          <select
+                          <select aria-label="Phương thức hoàn tiền"
                             value={refundChannelInput}
                             onChange={(e) => setRefundChannelInput(e.target.value)}
                             className="px-2.5 py-1.5 rounded-lg border border-red-300 bg-white font-semibold"
@@ -1694,7 +1715,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             <option value="VIETQR">Chuyển khoản hoàn tiền</option>
                           </select>
                         </div>
-                        <input
+                        <input aria-label="Lý do hoàn tiền"
                           type="text"
                           value={refundReasonInput}
                           onChange={(e) => setRefundReasonInput(e.target.value)}
@@ -1734,7 +1755,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">
-                  Màn Hình Điều Phối Bếp Thời Gian Thực (Kitchen Display System)
+                  Tiến độ chế biến
                 </h2>
                 <p className="text-xs text-slate-500">
                   Tiếp nhận đơn gọi món tại bàn, cập nhật tiến độ nấu và báo hết nguyên liệu tức thì.
@@ -1742,8 +1763,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {orders.map((ord) => (
+            {!orderPages.total && emptyList('Chưa có đơn bếp phù hợp')}
+            <div className="staff-order-grid">
+              {orderPages.rows.map((ord) => (
                 <div
                   key={ord.id}
                   className={`bg-white rounded-2xl p-4 border-2 shadow-2xs flex flex-col justify-between space-y-3 ${
@@ -1817,6 +1839,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </div>
                       ))}
                     </div>
+
                   </div>
 
                   {/* Nút chuyển trạng thái nhanh cho Bếp & Phục vụ */}
@@ -1859,6 +1882,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 </div>
               ))}
             </div>
+            <Pagination pagination={orderPages} label="đơn bếp" />
           </div>
         )}
 
@@ -1866,17 +1890,18 @@ export default function ManagementDashboardPage({ user, onLogout }) {
             PHÂN HỆ 5: QUẢN LÝ THỰC ĐƠN & TÌNH TRẠNG MÓN (MENU AVAILABILITY)
            ==================================================================== */}
         {activeSection === 'MENU' && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
+          <div className={`staff-menu-grid ${isManagerOrOwner ? 'has-editor' : ''}`}>
+            <div className="staff-menu-list bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
               <h2 className="font-extrabold text-slate-900 text-sm">
-                Danh mục Thực đơn & Kiểm soát Tình trạng Món Thời gian thực ({menuAdmin.items.length} món)
+                Danh sách món ({menuAdmin.items.length} món)
               </h2>
 
               <div className="space-y-2.5">
-                {menuAdmin.items.map((item) => (
+                {!menuPages.total && emptyList('Không tìm thấy món phù hợp')}
+                {menuPages.rows.map((item) => (
                   <div
                     key={item.id}
-                    className="p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50"
+                    className="staff-menu-row p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50"
                   >
                     <div className="flex items-center gap-3">
                       <img
@@ -1895,7 +1920,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="staff-menu-status">
                       {[
                         MENU_AVAILABILITY.AVAILABLE,
                         MENU_AVAILABILITY.TEMP_UNAVAILABLE,
@@ -1905,6 +1930,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           key={st}
                           onClick={() => handleToggleMenuAvailability(item.id, st)}
                           disabled={busy || item.availabilityStatus === st}
+                          aria-pressed={item.availabilityStatus === st}
+                          aria-label={`${MENU_AVAILABILITY_LABELS_VI[st]} — ${item.nameVi}`}
                           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
                             item.availabilityStatus === st
                               ? st === MENU_AVAILABILITY.AVAILABLE
@@ -1919,9 +1946,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </button>
                       ))}
                     </div>
+
                   </div>
                 ))}
               </div>
+              <Pagination pagination={menuPages} label="thực đơn" />
             </div>
 
             {isManagerOrOwner && (
@@ -1934,8 +1963,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   Thêm món ăn mới vào thực đơn
                 </h3>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tên món ăn:</label>
-                  <input
+                  <label htmlFor="staff-newMenuName" className="block text-xs font-bold text-slate-700 mb-1">Tên món ăn:</label>
+                  <input id="staff-newMenuName"
                     type="text"
                     value={newMenuName}
                     onChange={(e) => setNewMenuName(e.target.value)}
@@ -1945,8 +1974,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Danh mục:</label>
-                  <select
+                  <label htmlFor="staff-newMenuCategory" className="block text-xs font-bold text-slate-700 mb-1">Danh mục:</label>
+                  <select id="staff-newMenuCategory"
                     value={newMenuCategory}
                     onChange={(e) => setNewMenuCategory(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
@@ -1959,10 +1988,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="staff-newMenuPrice" className="block text-xs font-bold text-slate-700 mb-1">
                     Giá bán (Số nguyên VND):
                   </label>
-                  <input
+                  <input id="staff-newMenuPrice"
                     type="number"
                     step="1000"
                     value={newMenuPrice}
@@ -1972,8 +2001,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Mô tả món:</label>
-                  <textarea
+                  <label htmlFor="staff-newMenuDesc" className="block text-xs font-bold text-slate-700 mb-1">Mô tả món:</label>
+                  <textarea id="staff-newMenuDesc"
                     rows={3}
                     value={newMenuDesc}
                     onChange={(e) => setNewMenuDesc(e.target.value)}
@@ -1999,7 +2028,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         {activeSection === 'SHIFTS' && (
           <div className="space-y-6">
             {activeShift ? (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div className="staff-two-columns">
                 {/* Cột trái: Công thức tính Số dư tiền mặt lý thuyết & Phiếu thu/chi két */}
                 <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2065,7 +2094,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         Ghi nhận Phiếu Thu / Chi Tiền Mặt Tại Két Trong Ca
                       </div>
                       <div className="grid grid-cols-2 gap-2">
-                        <select
+                        <select aria-label="Loại thu chi tiền mặt"
                           value={movementTypeInput}
                           onChange={(e) => setMovementTypeInput(e.target.value)}
                           className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold"
@@ -2080,7 +2109,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             (-) Rút tiền khỏi két nộp về quỹ
                           </option>
                         </select>
-                        <input
+                        <input aria-label="Số tiền thu chi"
                           type="number"
                           step="1000"
                           placeholder="Số tiền (VND)"
@@ -2090,7 +2119,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           required
                         />
                       </div>
-                      <input
+                      <input aria-label="Lý do thu chi"
                         type="text"
                         placeholder="Lý do thu/chi (VD: Mua đá viên, rau thơm...)"
                         value={movementReasonInput}
@@ -2125,10 +2154,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="staff-actualCountedCashInput" className="block text-xs font-bold text-slate-700 mb-1">
                       Tổng tiền mặt kiểm đếm thực tế tại két (VND):
                     </label>
-                    <input
+                    <input id="staff-actualCountedCashInput"
                       type="number"
                       step="1000"
                       value={actualCountedCashInput}
@@ -2172,10 +2201,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   })()}
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="staff-cashierReconExplanation" className="block text-xs font-bold text-slate-700 mb-1">
                       Giải trình của Thu ngân (Bắt buộc nếu có chênh lệch):
                     </label>
-                    <textarea
+                    <textarea id="staff-cashierReconExplanation"
                       rows={2}
                       value={cashierReconExplanation}
                       onChange={(e) => setCashierReconExplanation(e.target.value)}
@@ -2186,10 +2215,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
                   {isManagerOrOwner && (
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                      <label htmlFor="staff-managerReconNote" className="block text-xs font-bold text-slate-700 mb-1">
                         Nhận xét phê duyệt của Quản lý / Chủ quán:
                       </label>
-                      <input
+                      <input id="staff-managerReconNote"
                         type="text"
                         value={managerReconNote}
                         onChange={(e) => setManagerReconNote(e.target.value)}
@@ -2212,14 +2241,14 @@ export default function ManagementDashboardPage({ user, onLogout }) {
               /* FORM MỞ CA LÀM VIỆC MỚI */
               <form
                 onSubmit={handleOpenNewShift}
-                className="bg-white rounded-2xl p-6 border border-slate-200 max-w-lg space-y-4"
+                className="bg-white rounded-2xl p-6 border border-slate-200 staff-open-shift space-y-4"
               >
                 <h2 className="font-extrabold text-slate-900 text-base">
-                  Mở Ca Làm Việc Mới & Bàn Giao Tiền Quỹ Đầu Ca
+                  Mở ca làm việc
                 </h2>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Tên ca làm việc:</label>
-                  <input
+                  <label htmlFor="staff-newShiftName" className="block text-xs font-bold text-slate-700 mb-1">Tên ca làm việc:</label>
+                  <input id="staff-newShiftName"
                     type="text"
                     value={newShiftName}
                     onChange={(e) => setNewShiftName(e.target.value)}
@@ -2228,10 +2257,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="staff-newShiftOpeningCash" className="block text-xs font-bold text-slate-700 mb-1">
                     Số dư tiền mặt đầu ca trong két (VND):
                   </label>
-                  <input
+                  <input id="staff-newShiftOpeningCash"
                     type="number"
                     step="1000"
                     value={newShiftOpeningCash}
@@ -2253,10 +2282,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
             {/* Lịch sử các ca làm việc & biên bản đối soát */}
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
               <h3 className="font-extrabold text-slate-900 text-sm">
-                Lịch Sử Các Ca Làm Việc & Biên Bản Đối Soát Két Tiền
+                Lịch sử ca & đối soát
               </h3>
               <div className="space-y-3">
-                {shiftsData.shifts.map((sh) => (
+                {!shiftPages.total && emptyList('Chưa có ca làm việc phù hợp')}
+                {shiftPages.rows.map((sh) => (
                   <div
                     key={sh.id}
                     className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-4 text-xs"
@@ -2306,6 +2336,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </div>
                 ))}
               </div>
+              <Pagination pagination={shiftPages} label="lịch sử ca" />
             </div>
           </div>
         )}
@@ -2315,8 +2346,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
            ==================================================================== */}
         {activeSection === 'ADMIN' && isManagerOrOwner && (
           <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className={`staff-admin-grid ${user.roleCode === ROLES.OWNER ? 'is-owner' : 'is-manager'}`}>
               {/* Cấu hình tài khoản ngân hàng nhận VietQR (Owner-only) */}
+              {user.roleCode === ROLES.OWNER ? (
               <form
                 onSubmit={handleUpdateBankAccount}
                 className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3"
@@ -2324,25 +2356,25 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 <div className="flex items-center justify-between">
                   <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                     <Building2 className="w-4 h-4 text-amber-600" />
-                    Tài Khoản Ngân Hàng Thụ Hưởng VietQR (Chỉ Chủ Quán)
+                    Tài khoản nhận thanh toán
                   </h3>
                   <span className="text-[10px] px-2 py-0.5 rounded bg-red-100 text-red-800 font-bold flex items-center gap-1">
                     <Lock className="w-3 h-3" />
-                    Khóa bảo mật HMAC
+                    Chỉ chủ nhà hàng
                   </span>
                 </div>
 
                 <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                  Đang áp dụng: <strong>{settingsData.activeBankConfig?.bankShortName}</strong> •
+                  Đang áp dụng: <strong>{settingsData.activeBankConfig?.bankShortName || 'Chưa cấu hình'}</strong> •
                   STK: <strong>{settingsData.activeBankConfig?.accountNumber}</strong> • Chủ TK:{' '}
                   <strong>{settingsData.activeBankConfig?.accountHolderName}</strong>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label htmlFor="staff-bankBinInput" className="block text-xs font-bold text-slate-700 mb-1">
                     Ngân hàng thụ hưởng:
                   </label>
-                  <select
+                  <select id="staff-bankBinInput"
                     value={bankBinInput}
                     onChange={(e) => setBankBinInput(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
@@ -2357,10 +2389,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="staff-bankAccNumberInput" className="block text-xs font-bold text-slate-700 mb-1">
                       Số tài khoản nhận tiền:
                     </label>
-                    <input
+                    <input id="staff-bankAccNumberInput"
                       type="text"
                       value={bankAccNumberInput}
                       onChange={(e) => setBankAccNumberInput(e.target.value)}
@@ -2369,10 +2401,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label htmlFor="staff-bankHolderInput" className="block text-xs font-bold text-slate-700 mb-1">
                       Tên chủ tài khoản (Không dấu):
                     </label>
-                    <input
+                    <input id="staff-bankHolderInput"
                       type="text"
                       value={bankHolderInput}
                       onChange={(e) => setBankHolderInput(e.target.value)}
@@ -2383,14 +2415,14 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Xác nhận mật khẩu Chủ nhà hàng (OWNER):
+                  <label htmlFor="staff-ownerPasswordInput" className="block text-xs font-bold text-slate-700 mb-1">
+                    Xác nhận mật khẩu chủ nhà hàng:
                   </label>
-                  <input
+                  <input id="staff-ownerPasswordInput"
                     type="password"
                     value={ownerPasswordInput}
                     onChange={(e) => setOwnerPasswordInput(e.target.value)}
-                    placeholder="Nhập mật khẩu Chủ quán (VD: Owner@123)..."
+                    placeholder="Nhập mật khẩu chủ nhà hàng"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
                     required
                   />
@@ -2404,16 +2436,18 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   Cập Nhật Tài Khoản Ngân Hàng Nhận VietQR
                 </button>
               </form>
+              ) : <div className="staff-bank-summary bg-white rounded-2xl p-5 border border-slate-200 space-y-3"><Building2 size={22} /><h3>Tài khoản nhận thanh toán</h3>{settingsData.activeBankConfig ? <><strong>{settingsData.activeBankConfig.bankShortName} · {settingsData.activeBankConfig.accountNumber}</strong><p>{settingsData.activeBankConfig.accountHolderName}</p></> : <p>Chưa cấu hình tài khoản nhận thanh toán.</p>}<div className="staff-permission-note"><Lock size={15} />Chủ nhà hàng quản lý thông tin ngân hàng.</div></div>}
 
               {/* Danh sách nhân sự & Trạng thái kết nối Supabase / Windows Server */}
-              <div className="space-y-4">
+              <div className="staff-admin-secondary">
                 <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-2.5">
                   <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-amber-600" />
-                    Danh sách Nhân sự & Phân quyền ({employees.length})
+                    Nhân sự & phân quyền ({employees.length})
                   </h3>
                   <div className="space-y-2">
-                    {employees.map((emp) => (
+                    {!employeePages.total && emptyList('Không tìm thấy nhân sự phù hợp')}
+                    {employeePages.rows.map((emp) => (
                       <div
                         key={emp.id}
                         className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs"
@@ -2428,6 +2462,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                       </div>
                     ))}
                   </div>
+                  <Pagination pagination={employeePages} label="nhân sự" />
                 </div>
 
                 {healthInfo && (
@@ -2436,7 +2471,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     className="bg-white rounded-2xl p-5 border-2 border-emerald-500 shadow-2xs text-xs space-y-3"
                   >
                     <div className="font-extrabold text-slate-900 text-sm flex items-center justify-between">
-                      <span>Kết Nối Cơ Sở Dữ Liệu Supabase PostgreSQL</span>
+                      <span>Kết nối cơ sở dữ liệu</span>
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           healthInfo.supabaseConnected
@@ -2444,7 +2479,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                             : 'bg-amber-100 text-amber-800'
                         }`}
                       >
-                        {healthInfo.supabaseConnected ? 'ĐÃ KẾT NỐI SUPABASE' : 'CHƯA CẤU HÌNH URL'}
+                        {healthInfo.supabaseConnected ? 'ĐÃ KẾT NỐI' : 'CHƯA KẾT NỐI'}
                       </span>
                     </div>
                     <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
@@ -2452,7 +2487,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         Hệ điều hành máy chủ: <strong>{healthInfo.osPlatform}</strong>
                       </div>
                       <div>
-                        Trạng thái hiện tại: <strong>{healthInfo.supabaseStatusMessage}</strong>
+                        Trạng thái hiện tại: <strong>{healthInfo.supabaseConnected ? 'Kết nối PostgreSQL đang hoạt động.' : healthInfo.supabaseStatusMessage}</strong>
                       </div>
                       {supabaseTestStatus?.maskedUrl && (
                         <div>
@@ -2462,12 +2497,13 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </div>
 
                     {user.roleCode === ROLES.OWNER && (
-                      <>
+                      <details className="staff-connection-options">
+                        <summary>Cấu hình kết nối</summary>
                         <div>
-                          <label className="block font-bold text-slate-700 mb-1">
-                            DATABASE_URL (Supabase Transaction Pooler - Cổng 6543):
+                          <label htmlFor="staff-supabaseDbUrlInput" className="block font-bold text-slate-700 mb-1">
+                            DATABASE_URL (kết nối PostgreSQL):
                           </label>
-                          <input
+                          <input id="staff-supabaseDbUrlInput"
                             type="text"
                             value={supabaseDbUrlInput}
                             onChange={(e) => setSupabaseDbUrlInput(e.target.value)}
@@ -2477,10 +2513,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           />
                         </div>
                         <div>
-                          <label className="block font-bold text-slate-700 mb-1">
-                            DIRECT_URL (Supabase Direct Connection - Cổng 5432, tùy chọn):
+                          <label htmlFor="staff-supabaseDirectUrlInput" className="block font-bold text-slate-700 mb-1">
+                            DIRECT_URL (kết nối trực tiếp, tùy chọn):
                           </label>
-                          <input
+                          <input id="staff-supabaseDirectUrlInput"
                             type="text"
                             value={supabaseDirectUrlInput}
                             onChange={(e) => setSupabaseDirectUrlInput(e.target.value)}
@@ -2493,9 +2529,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           disabled={busy}
                           className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs"
                         >
-                          Lưu Vào .env & Kết Nối Supabase Ngay
+                          Lưu cấu hình & kết nối
                         </button>
-                      </>
+                      </details>
                     )}
                   </form>
                 )}
@@ -2506,9 +2542,9 @@ export default function ManagementDashboardPage({ user, onLogout }) {
             <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-3">
               <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
                 <FileText className="w-4 h-4 text-amber-600" />
-                Nhật Ký Kiểm Toán Hệ Thống Bất Biến (Audit Trail — {auditLogs.length} sự kiện gần nhất)
+                Nhật ký hoạt động ( {auditLogs.length} sự kiện gần nhất)
               </h3>
-              <div className="overflow-x-auto max-h-96">
+              <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
                   <thead className="bg-slate-50 text-slate-600 uppercase sticky top-0">
                     <tr>
@@ -2520,7 +2556,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {auditLogs.map((log) => (
+                    {!auditPages.total && <tr><td colSpan={5}>{emptyList('Chưa có hoạt động phù hợp')}</td></tr>}
+                    {auditPages.rows.map((log) => (
                       <tr key={log.id} className="hover:bg-slate-50">
                         <td className="p-2.5 text-slate-500 whitespace-nowrap">
                           {new Date(log.occurredAt).toLocaleString('vi-VN')}
@@ -2529,32 +2566,33 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                           {log.actionCode}
                         </td>
                         <td className="p-2.5">
-                          {log.entityType} ({log.entityId.slice(0, 12)})
+                          {log.entityType} ({String(log.entityId || '—').slice(0, 12)})
                         </td>
                         <td className="p-2.5 font-semibold">
                           {ROLE_LABELS_VI[log.actorRole] || log.actorRole || 'Khách / Hệ thống'}
                         </td>
-                        <td className="p-2.5 text-slate-600 max-w-md truncate">
-                          {log.reasonVi || log.newStateJson || '-'}
+                        <td className="p-2.5 text-slate-600 staff-audit-detail">
+                          <details><summary>{log.reasonVi || 'Xem chi tiết'}</summary><pre>{typeof log.newStateJson === 'object' ? JSON.stringify(log.newStateJson, null, 2) : log.newStateJson || 'Không có thay đổi được ghi lại.'}</pre></details>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              <Pagination pagination={auditPages} label="nhật ký hoạt động" />
             </div>
           </div>
         )}
-      </main>
+      </div>
 
       {/* Modal In Mã QR Bàn */}
       {qrModalTable && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+        <dialog ref={qrDialogRef} className="staff-qr-dialog" aria-labelledby="staff-qr-title" onClose={() => setQrModalTable(null)} onClick={(event) => { if (event.target === event.currentTarget) { const bounds = event.currentTarget.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) closeQrModal(); } }}>
           <div className="bg-white rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
             <div className="text-xs font-bold uppercase tracking-wider text-amber-700">
               Mã QR Đặt Món & Thanh Toán Tại Bàn
             </div>
-            <h3 className="text-2xl font-extrabold text-slate-900">
+            <h3 id="staff-qr-title" className="text-2xl font-extrabold text-slate-900">
               {qrModalTable.tableNameVi}
             </h3>
             <p className="text-xs text-slate-500">{qrModalTable.areaNameVi}</p>
@@ -2583,15 +2621,15 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 </button>
               )}
               <button
-                onClick={() => setQrModalTable(null)}
+                onClick={closeQrModal}
                 className="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs"
               >
                 Đóng
               </button>
             </div>
           </div>
-        </div>
+        </dialog>
       )}
-    </div>
+    </StaffWorkspace>
   );
 }
