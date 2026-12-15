@@ -2113,3 +2113,39 @@ body:has(.menu-detail-dialog[open]) {
   min-width: 44px;
   text-align: center;
 }
+
+.session-complete-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 20px 32px;
+  padding: 20px;
+  border: 1px solid #d4dfc8;
+  border-radius: 16px;
+  background: #eef3e7;
+  color: #3c5734;
+}
+
+.session-complete-notice > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.session-complete-notice h2 {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.session-complete-notice p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+@media (width < 640px) {
+  .session-complete-notice {
+    margin: 16px;
+    padding: 16px;
+  }
+}

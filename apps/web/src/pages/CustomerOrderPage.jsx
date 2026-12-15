@@ -247,7 +247,7 @@ export default function CustomerOrderPage() {
   }, [selectedMenuItem?.id]);
 
   const addToCart = (menuItem) => {
-    if (submitting || isBillLocked) return;
+    if (submitting || isOrderingBlocked) return;
     if (menuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE) {
       showToast(`Món "${menuItem.nameVi}" hiện đang tạm hết hàng.`, 'error');
       return;
@@ -274,7 +274,7 @@ export default function CustomerOrderPage() {
 
   const updateCartQty = (menuItemId, delta) => {
     if (submitting) return;
-    if (delta > 0 && (isBillLocked || !menuData.items.some((item) => item.id === menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE))) return;
+    if (delta > 0 && (isOrderingBlocked || !menuData.items.some((item) => item.id === menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE))) return;
     setCart((prev) =>
       prev
         .map((c) => (c.menuItemId === menuItemId ? { ...c, quantity: Math.min(MAX_ITEM_QUANTITY, c.quantity + delta) } : c))
@@ -300,7 +300,7 @@ export default function CustomerOrderPage() {
   };
 
   const handleSubmitOrder = async () => {
-    if (!sessionBundle?.session || cart.length === 0 || submitting || isBillLocked || hasUnavailableCartItems) return;
+    if (!sessionBundle?.session || cart.length === 0 || submitting || isOrderingBlocked || hasUnavailableCartItems) return;
     setSubmitting(true);
     try {
       await apiRequest('/customer/orders', {
@@ -444,7 +444,9 @@ export default function CustomerOrderPage() {
 
   const bill = sessionBundle?.bill;
   const session = sessionBundle?.session;
-  const isBillLocked = bill?.status === BILL_STATUS.LOCKED_FOR_PAYMENT;
+  const isBillLocked = bill?.status === BILL_STATUS.LOCKED_FOR_PAYMENT || session?.status === SESSION_STATUS.PAYMENT_IN_PROGRESS;
+  const isSessionFinished = [SESSION_STATUS.PAID, SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(session?.status);
+  const isOrderingBlocked = isBillLocked || isSessionFinished;
   const latestCashDecl = sessionBundle?.cashDeclarations?.[0] || null;
   const latestCashConf = sessionBundle?.cashConfirmations?.[0] || null;
   const currentBankTransfer = sessionBundle?.bankTransfers?.[0];
@@ -558,8 +560,18 @@ export default function CustomerOrderPage() {
         </div>
       )}
 
+      {isSessionFinished && (
+        <div className="session-complete-notice" role="status">
+          <Receipt size={22} aria-hidden="true" />
+          <div>
+            <h2>Phiên phục vụ đã kết thúc</h2>
+            <p>Quý khách vẫn có thể xem lại đơn và hóa đơn. Để gọi thêm món, vui lòng nhờ nhân viên hỗ trợ phiên mới.</p>
+          </div>
+        </div>
+      )}
+
       {/* Cảnh báo nếu hóa đơn đang khóa chờ thanh toán */}
-      {isBillLocked && (
+      {isBillLocked && !isSessionFinished && bill && (
         <div className="mx-4 mt-3 p-3.5 bg-amber-50 border border-amber-300 rounded-xl flex items-center justify-between gap-3">
           <div className="text-xs text-amber-900">
             <div className="font-bold flex items-center gap-1.5 text-amber-800">
@@ -766,7 +778,7 @@ export default function CustomerOrderPage() {
                           </span>
                           <button
                             aria-label={`Tăng số lượng ${item.nameVi}`}
-                            disabled={submitting || isBillLocked || inCart.quantity >= MAX_ITEM_QUANTITY}
+                            disabled={submitting || isOrderingBlocked || inCart.quantity >= MAX_ITEM_QUANTITY}
                             onClick={() => updateCartQty(item.id, 1)}
                             className="w-7 h-7 rounded-lg bg-amber-600 hover:bg-amber-700 flex items-center justify-center text-white"
                           >
@@ -777,7 +789,7 @@ export default function CustomerOrderPage() {
                         <button
                           onClick={() => addToCart(item)}
                           aria-label={`Chọn món ${item.nameVi}`}
-                          disabled={submitting || isBillLocked}
+                          disabled={submitting || isOrderingBlocked}
                           className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 text-white text-xs font-semibold flex items-center gap-1"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -838,7 +850,7 @@ export default function CustomerOrderPage() {
                         <button
                           type="button"
                           aria-label={`Tăng ${c.nameVi} trong giỏ`}
-                          disabled={submitting || isBillLocked || c.quantity >= MAX_ITEM_QUANTITY || !menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE)}
+                          disabled={submitting || isOrderingBlocked || c.quantity >= MAX_ITEM_QUANTITY || !menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE)}
                           onClick={() => updateCartQty(c.menuItemId, 1)}
                         ><Plus size={16} aria-hidden="true" /></button>
                       </div>
@@ -887,7 +899,7 @@ export default function CustomerOrderPage() {
                 </div>
                 <button
                   onClick={handleSubmitOrder}
-                  disabled={submitting || isBillLocked || hasUnavailableCartItems}
+                  disabled={submitting || isOrderingBlocked || hasUnavailableCartItems}
                   className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold text-sm shadow-md"
                 >
                   {submitting ? 'Đang gửi đơn...' : hasUnavailableCartItems ? 'Kiểm tra món trong giỏ' : 'Gửi Đơn Xuống Bếp'}
@@ -995,6 +1007,7 @@ export default function CustomerOrderPage() {
           <div className="order-actions flex gap-2 pt-2">
             <button
               onClick={() => setActiveTab('MENU')}
+              disabled={isSessionFinished}
               className="flex-1 py-2.5 rounded-xl bg-white border border-amber-600 text-amber-700 font-bold text-xs"
             >
               <Plus size={16} aria-hidden="true" /> Gọi thêm món
@@ -1431,13 +1444,13 @@ export default function CustomerOrderPage() {
                   <div className="quantity-control" role="group" aria-label={`Số lượng ${selectedMenuItem.nameVi} trong chi tiết món`}>
                     <button type="button" disabled={submitting} aria-label="Giảm số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, -1)}><Minus size={18} aria-hidden="true" /></button>
                     <output aria-live="polite">{selectedItemInCart.quantity}</output>
-                    <button type="button" disabled={submitting || isBillLocked || selectedItemInCart.quantity >= MAX_ITEM_QUANTITY || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE} aria-label="Tăng số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, 1)}><Plus size={18} aria-hidden="true" /></button>
+                    <button type="button" disabled={submitting || isOrderingBlocked || selectedItemInCart.quantity >= MAX_ITEM_QUANTITY || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE} aria-label="Tăng số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, 1)}><Plus size={18} aria-hidden="true" /></button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     className="menu-detail-add"
-                    disabled={submitting || isBillLocked || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE}
+                    disabled={submitting || isOrderingBlocked || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE}
                     onClick={() => addToCart(selectedMenuItem)}
                   >
                     <Plus size={18} aria-hidden="true" />
@@ -1446,7 +1459,9 @@ export default function CustomerOrderPage() {
                 )}
               </div>
               {selectedItemInCart && <p className="menu-detail-selected" role="status">Đã chọn {selectedItemInCart.quantity} món · Có thể thêm ghi chú trong giỏ hàng.</p>}
-              {isBillLocked && <p className="menu-detail-selected">Hóa đơn đang chờ thanh toán. Vui lòng mở khóa để gọi thêm món.</p>}
+              {isSessionFinished
+                ? <p className="menu-detail-selected">Phiên phục vụ đã kết thúc. Vui lòng nhờ nhân viên hỗ trợ phiên mới để gọi thêm món.</p>
+                : isBillLocked && <p className="menu-detail-selected">Hóa đơn đang chờ thanh toán. Vui lòng mở khóa để gọi thêm món.</p>}
             </div>
           </>
         )}
