@@ -2,7 +2,8 @@
 
 ## Bản đang chạy
 
-- Giao diện: <http://localhost:5173/login>.
+- Trang chủ: <http://localhost:5173/>.
+- Đăng nhập nhân viên: <http://localhost:5173/login>.
 - API thật: <http://localhost:3000/api/v1/health>.
 - PostgreSQL 17.8: `127.0.0.1:5433`, database `qr_restaurant`.
 - Container: `tamphuc-postgres`; dữ liệu lưu trong volume `tamphuc-postgres-data`.
