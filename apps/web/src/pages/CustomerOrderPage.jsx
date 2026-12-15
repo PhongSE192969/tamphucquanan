@@ -11,7 +11,8 @@
 // ============================================================================
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { BrandMark } from '../components/PublicHeader.jsx';
 import {
   Utensils,
   ShoppingCart,
@@ -578,20 +579,17 @@ export default function CustomerOrderPage() {
       )}
 
       {/* Header Nhà Hàng & Thông Tin Bàn */}
-      <header className="restaurant-header bg-gradient-to-r from-amber-700 to-orange-700 text-white p-4 sticky top-0 z-30 shadow-md">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Utensils className="w-5 h-5 text-amber-200" />
-              <h1 className="font-bold text-lg leading-tight" title={menuData.restaurant?.name}>
-                {menuData.restaurant?.name || 'Thực đơn tại bàn'}
-              </h1>
+      <header className="restaurant-header tp-table-header">
+        <div className="tp-table-topline">
+          <Link to="/" className="tp-table-brand" aria-label="Về trang chủ Tâm Phúc">
+            <span className="tp-brand-mark"><BrandMark /></span>
+            <div><h1 title={menuData.restaurant?.name}>{menuData.restaurant?.name || 'Tâm Phúc'}</h1>
+              <small>{menuData.restaurant?.address || 'BẾP VIỆT · ẤM TÌNH THÂN'}</small>
             </div>
-            <p className="text-xs text-amber-100 mt-0.5">{menuData.restaurant?.address}</p>
-          </div>
-          <div className="bg-white/15 backdrop-blur-sm px-3 py-1.5 rounded-xl text-right border border-white/20">
-            <div className="text-[11px] uppercase tracking-wider text-amber-100">Bàn hiện tại</div>
-            <div className="text-lg font-extrabold">{sessionBundle?.table?.tableCode || tableCode}</div>
+          </Link>
+          <div className="tp-table-badge">
+            <span>BÀN CỦA BẠN</span>
+            <strong>{sessionBundle?.table?.tableCode || tableCode}</strong>
           </div>
         </div>
 
@@ -730,12 +728,12 @@ export default function CustomerOrderPage() {
       {activeTab === 'MENU' && (session || !errorBanner) && (
         <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-label="Thực đơn tại bàn" className="customer-panel menu-section p-4 space-y-4">
           <section className="menu-welcome" aria-labelledby="menu-title">
-            <div><span className="eyebrow">NGON TỪ BẾP · ẤM TỪ TÂM</span>
+            <div><span className="eyebrow">BỮA NGON, THÊM GẮN KẾT</span>
               <h2 id="menu-title">Bữa ngon, thêm gắn kết.</h2>
               <p>Chọn món yêu thích, gửi đến bếp và tận hưởng thời gian bên nhau.</p>
               <a href="#menu-list" className="welcome-link">Khám phá thực đơn <ArrowRight size={16} /></a>
             </div>
-            <div className="welcome-art" aria-hidden="true"><Utensils /><span>Mời bạn<br />dùng bữa</span></div>
+            <div className="tp-table-welcome-photo"><img src="/images/vietnamese-table.jpg" width="1536" height="1024" alt="Bữa cơm Việt ấm áp" decoding="async" /></div>
           </section>
           <div className="menu-heading">
             <div>
@@ -845,7 +843,7 @@ export default function CustomerOrderPage() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
+                    <div className="menu-card-actions flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
                       <span className="font-extrabold text-amber-700 text-sm">
                         {formatVnd(item.priceVnd)}
                       </span>
