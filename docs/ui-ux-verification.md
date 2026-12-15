@@ -6,7 +6,7 @@ Phạm vi: `/login`, `/m/table/:tableCode`; không chỉnh sửa màn hình `/ad
 
 ```powershell
 npm run build
-node --test tests/unit-finance.test.js
+node --test tests/unit-finance.test.js tests/socket-session-access.test.js
 npm run dev:web
 ```
 
@@ -86,7 +86,7 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/menu -Conten
 - Tìm kiếm không dấu `tra dao` trả đúng món; nút xóa từ khóa và nút xem lại toàn bộ thực đơn trả focus về ô tìm kiếm, đã thử bằng Enter và trên mobile 390px.
 - Lối tắt “Xem giỏ hàng” được đưa lên sau thanh điều hướng trong DOM, trước các thẻ món, giữ nguyên CSS fixed. Kiểm tra cấu trúc JSX và production build đạt; lượt kiểm tra Tab trực tiếp sau thay đổi này cần thực hiện lại vì công cụ trình duyệt bị ngắt kết nối.
 - Chỉ hiển thị thông tin sao chép/chuyển khoản khi lần VietQR còn chờ thanh toán. Khi mã bị thay thế, từ chối hoặc đã xử lý, ẩn tài khoản/nội dung/số tiền cũ và hiển thị trạng thái kèm nút tải mã mới. Production build đạt; cần kiểm tra trực quan lại tình huống cập nhật mã khi công cụ trình duyệt hoạt động.
-- Giữ hộp chi tiết món và giỏ có ghi chú nhiều dòng hơn 20 phút: cập nhật realtime không đóng hộp, mất ghi chú hay phát sinh lỗi console trong lần thử.
+- Giữ hộp chi tiết món và giỏ có ghi chú nhiều dòng khoảng 20 phút: cập nhật realtime không đóng hộp, mất ghi chú hay phát sinh lỗi console trong lần thử.
 - Chế độ minh họa chỉ kiểm tra UI/tương tác, không thay thế integration test với database và dịch vụ ngân hàng thật.
 
 ## Kiểm tra vòng đời phiên sau thanh toán
@@ -110,3 +110,10 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/reconnect -C
 ```
 
 Đã kiểm tra: xác nhận tiền mặt/VietQR chuyển đúng màn hoàn tất; modal món đang mở được đóng; cập nhật thực đơn sau thanh toán không quét lại/tạo phiên mới; phản hồi 410 hiển thị phiên đã đóng mà không khẳng định đã thu tiền; kết nối lại đăng ký kênh phiên và giữ giá trị tiền đang nhập; thông báo xác nhận của bàn khác không thay đổi hóa đơn hiện tại.
+
+## Số liệu theo dõi cục bộ ngày 15/12/2026
+
+- Từ 08:21 đến 08:39 (giờ Việt Nam), 19 mẫu ghi nhận đúng 1 kết nối khách; số lần đăng ký phòng và quét QR không tăng. Trong cùng khoảng đó có 36 sự kiện thực đơn, 36 request thực đơn và 36 request tải phiên đã xác thực, không phát sinh quét/tạo phiên lại.
+- Khi giữ biên lai đã hoàn tất từ 08:15 đến 08:19, sự kiện thực đơn vẫn tăng nhưng số request thực đơn, tải phiên và quét QR giữ nguyên.
+- Sau khi công cụ trình duyệt ngắt kết nối, số kết nối khách về 0. Các mẫu sau đó chỉ phản ánh API minh họa còn chạy, không được tính là kiểm thử UI kéo dài.
+- Kiểm tra cuối: production build đạt; 14/14 test tài chính và phân quyền Socket.IO đạt; cú pháp script xem thử và `git diff --check` đạt. Màn quản trị không có thay đổi.
