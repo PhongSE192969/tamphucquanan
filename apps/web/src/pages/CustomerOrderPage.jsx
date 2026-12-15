@@ -32,6 +32,7 @@ import {
   X,
   Copy,
   LoaderCircle,
+  Maximize2,
 } from 'lucide-react';
 import {
   formatVnd,
@@ -62,6 +63,8 @@ export default function CustomerOrderPage() {
   const toastTimer = useRef(null);
   const cartRef = useRef(null);
   const activePanelRef = useRef(null);
+  const menuDialogRef = useRef(null);
+  const [selectedMenuItemId, setSelectedMenuItemId] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activeTab, setActiveTab] = useState('MENU'); // 'MENU' | 'ORDERS' | 'BILL'
   const previousTab = useRef(activeTab);
@@ -212,6 +215,16 @@ export default function CustomerOrderPage() {
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart]
   );
+
+  const selectedMenuItem = menuData.items.find((item) => item.id === selectedMenuItemId) || null;
+  const selectedItemInCart = cart.find((item) => item.menuItemId === selectedMenuItemId);
+
+  useEffect(() => {
+    const dialog = menuDialogRef.current;
+    if (!dialog) return;
+    if (selectedMenuItem?.id && !dialog.open) dialog.showModal();
+    if (!selectedMenuItem?.id && dialog.open) dialog.close();
+  }, [selectedMenuItem?.id]);
 
   const addToCart = (menuItem) => {
     if (submitting || isBillLocked) return;
@@ -670,18 +683,20 @@ export default function CustomerOrderPage() {
                     !isAvailable ? 'menu-card-unavailable bg-slate-50' : ''
                   }`}
                 >
-                  <img
-                    src={item.imageUrl || "/food-placeholder.svg"}
-                    loading="lazy"
-                    onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/food-placeholder.svg"; }}
-                    alt={item.nameVi}
-                    className="w-24 h-24 rounded-lg object-cover shrink-0 bg-slate-100"
-                  />
+                  <button type="button" className="menu-image-button" aria-label={`Xem chi tiết ${item.nameVi}`} onClick={() => setSelectedMenuItemId(item.id)}>
+                    <img
+                      src={item.imageUrl || '/food-placeholder.svg'}
+                      loading="lazy"
+                      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/food-placeholder.svg'; }}
+                      alt=""
+                    />
+                    <span aria-hidden="true"><Maximize2 size={14} /></span>
+                  </button>
                   <div className="flex-1 min-w-0 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <h3 className="font-bold text-slate-900 text-sm leading-snug">
-                          {item.nameVi}
+                          <button type="button" className="menu-item-name" onClick={() => setSelectedMenuItemId(item.id)}>{item.nameVi}</button>
                         </h3>
                         <span
                           className={`menu-availability text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
@@ -1321,6 +1336,68 @@ export default function CustomerOrderPage() {
           <button onClick={() => setActiveTab('MENU')}>Xem thực đơn</button>
         </div>
       )}
+
+      <dialog
+        ref={menuDialogRef}
+        className="menu-detail-dialog"
+        aria-labelledby="menu-detail-title"
+        aria-describedby="menu-detail-description"
+        onClose={() => setSelectedMenuItemId(null)}
+        onClick={(event) => {
+          if (event.target !== event.currentTarget) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) {
+            event.currentTarget.close();
+          }
+        }}
+      >
+        {selectedMenuItem && (
+          <>
+            <button type="button" className="menu-detail-close" aria-label="Đóng chi tiết món" onClick={() => menuDialogRef.current?.close()} autoFocus>
+              <X size={20} aria-hidden="true" />
+            </button>
+            <img
+              className="menu-detail-photo"
+              src={selectedMenuItem.imageUrl || '/food-placeholder.svg'}
+              alt={selectedMenuItem.nameVi}
+              onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/food-placeholder.svg'; }}
+            />
+            <div className="menu-detail-content">
+              <span className="eyebrow">{menuData.categories.find((category) => category.id === selectedMenuItem.categoryId)?.nameVi || 'THỰC ĐƠN TẠI BÀN'}</span>
+              <h2 id="menu-detail-title">{selectedMenuItem.nameVi}</h2>
+              <p id="menu-detail-description">{selectedMenuItem.descriptionVi || 'Quý khách có thể ghi chú yêu cầu riêng trong giỏ hàng.'}</p>
+              <div className="menu-detail-meta">
+                <span className={`menu-detail-availability ${selectedMenuItem.availabilityStatus === MENU_AVAILABILITY.AVAILABLE ? '' : 'unavailable'}`}>
+                  {MENU_AVAILABILITY_LABELS_VI[selectedMenuItem.availabilityStatus] || selectedMenuItem.availabilityStatus}
+                </span>
+                {selectedMenuItem.prepTimeMinutes > 0 && <span><Clock size={15} aria-hidden="true" /> Chuẩn bị dự kiến {selectedMenuItem.prepTimeMinutes} phút</span>}
+              </div>
+              <div className="menu-detail-actions">
+                <strong>{formatVnd(selectedMenuItem.priceVnd)}</strong>
+                {selectedItemInCart ? (
+                  <div className="quantity-control" role="group" aria-label={`Số lượng ${selectedMenuItem.nameVi} trong chi tiết món`}>
+                    <button type="button" disabled={submitting} aria-label="Giảm số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, -1)}><Minus size={18} aria-hidden="true" /></button>
+                    <output aria-live="polite">{selectedItemInCart.quantity}</output>
+                    <button type="button" disabled={submitting || isBillLocked || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE} aria-label="Tăng số lượng món đang xem" onClick={() => updateCartQty(selectedMenuItem.id, 1)}><Plus size={18} aria-hidden="true" /></button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="menu-detail-add"
+                    disabled={submitting || isBillLocked || selectedMenuItem.availabilityStatus !== MENU_AVAILABILITY.AVAILABLE}
+                    onClick={() => addToCart(selectedMenuItem)}
+                  >
+                    <Plus size={18} aria-hidden="true" />
+                    {selectedMenuItem.availabilityStatus === MENU_AVAILABILITY.AVAILABLE ? 'Thêm vào giỏ' : 'Món hiện không khả dụng'}
+                  </button>
+                )}
+              </div>
+              {selectedItemInCart && <p className="menu-detail-selected" role="status">Đã chọn {selectedItemInCart.quantity} món · Có thể thêm ghi chú trong giỏ hàng.</p>}
+              {isBillLocked && <p className="menu-detail-selected">Hóa đơn đang chờ thanh toán. Vui lòng mở khóa để gọi thêm món.</p>}
+            </div>
+          </>
+        )}
+      </dialog>
 
       {/* Thanh nổi dưới đáy khi có món trong giỏ hàng */}
       {activeTab === 'MENU' && cart.length > 0 && (
