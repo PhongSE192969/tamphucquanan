@@ -45,3 +45,41 @@ Kiểm tra chiều rộng 320, 390, 768 và 1440px:
 - Unit test tài chính: 8/8 đạt.
 - Trình duyệt: đã kiểm tra login, thực đơn, tìm kiếm rỗng, giỏ hàng, ghi chú, gửi đơn minh họa và xem hóa đơn; đã kiểm tra hiển thị tại các kích thước kể trên.
 - Database tại 127.0.0.1:5433 không kết nối được. Tương tác giao diện được kiểm tra thêm bằng API minh họa cục bộ, không kết nối database; chưa xác nhận end-to-end thanh toán/VietQR thật.
+
+## Xem thử không cần database
+
+```powershell
+npm run ui:preview
+```
+
+Mở `http://127.0.0.1:5174/login` hoặc đường dẫn được in trong terminal. API minh họa ở `127.0.0.1:3001`, tách khỏi API thật ở cổng 3000. Script không import Prisma hay kết nối database; mọi thay đổi chỉ nằm trong bộ nhớ và mất khi dừng script. Ctrl+C để dừng.
+
+| Mã bàn minh họa | Tình huống |
+| --- | --- |
+| A01 | Thực đơn, giỏ hàng, gửi đơn và khai báo thanh toán minh họa |
+| ORDERS | Sáu trạng thái đơn, ghi chú dài và món bị hủy |
+| PENDING / REJECTED | Khai báo tiền mặt đang chờ / bị từ chối |
+| PAID | Hóa đơn đã trả và biên lai tiền mặt |
+| ZERO / VOIDED | Số dư 0; không hiển thị form mời trả tiền |
+| EMPTY | Chưa có hóa đơn |
+| SLOW / ERROR | Chờ 12 giây / lỗi kết nối minh họa |
+
+Đường dẫn: `/m/table/<MÃ>?k=preview`. Ghi chú chung `UI_FAIL` mô phỏng gửi đơn lỗi sau vài giây. QR và tài khoản ngân hàng trong chế độ này là dữ liệu minh họa, không dùng để thanh toán. Đăng nhập chỉ trả thông báo thử nghiệm, không đăng nhập vào admin thật.
+
+API phát sự kiện cập nhật thực đơn mỗi 30 giây. Có thể kiểm tra số sự kiện, số request và số kết nối tại `http://127.0.0.1:3001/__preview/stats`. Dùng endpoint **minh họa** dưới đây để kiểm tra giá/tình trạng món thay đổi khi giỏ đang mở:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/menu -ContentType application/json -Body '{"id":"item-01","priceVnd":95000}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/menu -ContentType application/json -Body '{"id":"item-01","availabilityStatus":"TEMP_UNAVAILABLE"}'
+```
+
+## Kiểm tra bổ sung sau lượt tinh chỉnh
+
+- Thực đơn: đã rà 320, 360, 375, 390, 414, 480, 600, 639, 640, 767, 768, 820, 1000, 1001, 1024, 1280, 1440, 1920px; không tràn ngang hoặc che nút số lượng trong các trường hợp đã thử.
+- Đăng nhập: đã rà 8 kích thước 320–1440px; ô tên đăng nhập đứng đầu thứ tự focus. Form nằm trước phần giới thiệu trên mobile.
+- Đã sửa khoảng hở CSS tại breakpoint có kích thước lẻ; lưới món dùng 1/2/3 cột ở các mốc 640/1024px.
+- Chi tiết món: mở ảnh/mô tả đầy đủ, thêm/tăng số lượng đồng bộ với giỏ, đóng bằng Escape trả focus đúng thẻ; món hết hàng không thêm được.
+- Giỏ hàng: thay đổi giá cập nhật tạm tính và có thông báo; món vừa hết hàng khóa gửi đơn, vẫn bỏ riêng được; giới hạn 50 đúng với API hiện có.
+- Tiền mặt: `350000.5` bị chặn, `500001` hợp lệ và tính tiền thừa đúng; giá trị nhập và ghi chú giữ nguyên qua các sự kiện realtime đã kiểm tra.
+- Đã thử mạng chậm, retry, gửi đơn lỗi giữ giỏ và khóa chỉnh sửa trong lúc đang gửi.
+- Chế độ minh họa chỉ kiểm tra UI/tương tác, không thay thế integration test với database và dịch vụ ngân hàng thật.
