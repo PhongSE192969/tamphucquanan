@@ -702,6 +702,30 @@ export default function CustomerOrderPage() {
       </nav>
       )}
 
+      {/* Keep the cart shortcut ahead of menu cards in keyboard order. */}
+      {activeTab === 'MENU' && cart.length > 0 && (
+        <div className="cart-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full bg-slate-900 text-white p-3.5 flex items-center justify-between z-40 shadow-2xl">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center font-extrabold">
+              {cartTotalQty}
+            </div>
+            <div>
+              <div className="text-xs text-slate-300">Chưa gửi bếp</div>
+              <div className="font-extrabold text-base text-amber-400">
+                {formatVnd(cartTotalVnd)}
+              </div>
+            </div>
+          </div>
+          <button
+            aria-label="Xem giỏ hàng"
+            onClick={focusCart}
+            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
+          >
+            Xem giỏ <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {/* TAB 1: THỰC ĐƠN & GIỎ HÀNG */}
       {activeTab === 'MENU' && (session || !errorBanner) && (
         <div ref={activePanelRef} id="customer-panel" tabIndex={-1} aria-label="Thực đơn tại bàn" className="customer-panel menu-section p-4 space-y-4">
@@ -1538,29 +1562,6 @@ export default function CustomerOrderPage() {
         )}
       </dialog>
 
-      {/* Thanh nổi dưới đáy khi có món trong giỏ hàng */}
-      {activeTab === 'MENU' && cart.length > 0 && (
-        <div className="cart-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full bg-slate-900 text-white p-3.5 flex items-center justify-between z-40 shadow-2xl">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-600 flex items-center justify-center font-extrabold">
-              {cartTotalQty}
-            </div>
-            <div>
-              <div className="text-xs text-slate-300">Chưa gửi bếp</div>
-              <div className="font-extrabold text-base text-amber-400">
-                {formatVnd(cartTotalVnd)}
-              </div>
-            </div>
-          </div>
-          <button
-            aria-label="Xem giỏ hàng"
-            onClick={focusCart}
-            className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm"
-          >
-            Xem giỏ <ArrowRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )}
     </main>
   );
 }
