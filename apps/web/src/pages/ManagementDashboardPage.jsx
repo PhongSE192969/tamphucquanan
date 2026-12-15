@@ -111,7 +111,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
   // Form states: New Menu Item
   const [newMenuName, setNewMenuName] = useState('');
-  const [newMenuCategory, setNewMenuCategory] = useState('cat-01');
+  const [newMenuCategory, setNewMenuCategory] = useState('');
   const [newMenuPrice, setNewMenuPrice] = useState('65000');
   const [newMenuDesc, setNewMenuDesc] = useState('');
 
@@ -156,6 +156,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       setTables(tablesRes.tables || []);
       setOrders(ordersRes.orders || []);
       setMenuAdmin(menuRes);
+      setNewMenuCategory((current) => menuRes.categories.some((category) => category.id === current)
+        ? current : menuRes.categories[0]?.id || '');
 
       if (user.roleCode !== ROLES.KITCHEN_STAFF) {
         const shiftsRes = await apiRequest('/shifts');
