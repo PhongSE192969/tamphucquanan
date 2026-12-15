@@ -327,3 +327,14 @@
 .cash-amount-help { font-size: 12px; line-height: 1.7; margin-top: 8px; color: #68775c; }
 .cash-amount-help.cash-amount-error { color: #a23f35; }
 .customer-page #declared-cash[aria-invalid=true] { border-color: #c16a5e; background: #fffaf8; }
+.menu-card .menu-availability { font-size: 11px; line-height: 1.5; padding: 3px 8px; }
+.menu-card:has(.card-quantity-control) { border-color: #acbd97; box-shadow: 0 4px 14px #304b3708; }
+.menu-card > div > div:last-child > span:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.quantity-control button:last-child { background: #304b37; color: white; }
+.menu-card .card-quantity-control button { width: 44px; flex-shrink: 0; }
+.card-quantity-control .quantity-value { min-width: 28px; }
+.customer-toast.bg-amber-600 { background: #98600c; }
+@media (max-width: 639px) {
+  .menu-card > div > div:last-child { flex-wrap: wrap; row-gap: 10px; column-gap: 8px; }
+  .card-quantity-control { margin-left: auto; }
+}

@@ -684,7 +684,7 @@ export default function CustomerOrderPage() {
                           {item.nameVi}
                         </h3>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                          className={`menu-availability text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
                             isAvailable
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-red-100 text-red-700'
@@ -706,7 +706,7 @@ export default function CustomerOrderPage() {
                       {!isAvailable ? (
                         <span className="text-xs text-red-600 font-semibold">Tạm hết hàng</span>
                       ) : inCart ? (
-                        <div className="flex items-center gap-2">
+                        <div className="quantity-control card-quantity-control" role="group" aria-label={`Số lượng ${item.nameVi}`}>
                           <button
                             aria-label={`Giảm số lượng ${item.nameVi}`}
                             disabled={submitting}
