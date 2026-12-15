@@ -1,6 +1,6 @@
 # Kiểm tra giao diện ngoài admin
 
-Phạm vi: `/login`, `/m/table/:tableCode`; không chỉnh sửa màn hình `/admin`.
+Phạm vi thiết kế: `/login`, `/m/table/:tableCode`. Màn `/admin` chỉ sửa giá trị chọn danh mục theo ID database thật, giữ nguyên bố cục và CSS. Xem [cách chạy database local](LOCAL_DEVELOPMENT.md).
 
 ## Lệnh kiểm tra
 
@@ -116,4 +116,4 @@ Invoke-RestMethod -Method Post -Uri http://127.0.0.1:3001/__preview/reconnect -C
 - Từ 08:21 đến 08:39 (giờ Việt Nam), 19 mẫu ghi nhận đúng 1 kết nối khách; số lần đăng ký phòng và quét QR không tăng. Trong cùng khoảng đó có 36 sự kiện thực đơn, 36 request thực đơn và 36 request tải phiên đã xác thực, không phát sinh quét/tạo phiên lại.
 - Khi giữ biên lai đã hoàn tất từ 08:15 đến 08:19, sự kiện thực đơn vẫn tăng nhưng số request thực đơn, tải phiên và quét QR giữ nguyên.
 - Sau khi công cụ trình duyệt ngắt kết nối, số kết nối khách về 0. Các mẫu sau đó chỉ phản ánh API minh họa còn chạy, không được tính là kiểm thử UI kéo dài.
-- Kiểm tra cuối: production build đạt; 14/14 test tài chính và phân quyền Socket.IO đạt; cú pháp script xem thử và `git diff --check` đạt. Màn quản trị không có thay đổi.
+- Kiểm tra cuối: production build đạt; 14/14 test tài chính và phân quyền Socket.IO đạt; cú pháp script xem thử và `git diff --check` đạt. Bố cục và CSS màn quản trị được giữ nguyên.
