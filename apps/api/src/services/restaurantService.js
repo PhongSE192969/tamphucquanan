@@ -2442,8 +2442,24 @@ export async function issuePostPaymentRefund({
   paymentChannel = PAYMENT_METHOD.CASH, // 'CASH' | 'VIETQR'
   reasonVi,
   actorUser,
+  idempotencyKey,
 }) {
   return dbStore.withTransaction(async (tx) => {
+    const scope = `refund:${billId}`;
+    if (idempotencyKey) {
+      if (typeof idempotencyKey !== 'string' || idempotencyKey.length > 200) throw new AppError('Yêu cầu hoàn tiền không hợp lệ.', 400);
+      const cached = dbStore.findIdempotency(idempotencyKey, scope);
+      if (cached) {
+        const previous = JSON.parse(cached.responseJson);
+        if (previous.adjustment.amountVnd !== Number(refundAmountVnd) || previous.adjustment.paymentChannel !== paymentChannel || previous.adjustment.reasonVi !== String(reasonVi || '').trim()) {
+          throw new AppError('Yêu cầu hoàn tiền này đã được xử lý với thông tin khác. Hãy tải lại hóa đơn trước khi tiếp tục.', 409, 'REFUND_REQUEST_CHANGED');
+        }
+        return { ...previous, idempotentReplay: true };
+      }
+    }
+    if (![PAYMENT_METHOD.CASH, PAYMENT_METHOD.VIETQR].includes(paymentChannel)) {
+      throw new AppError('Chọn hoàn tiền mặt hoặc chuyển khoản.', 400, 'INVALID_REFUND_CHANNEL');
+    }
     const activeShift = getActiveOpenShiftInTx(tx);
     if (!activeShift) {
       throw new AppError('Phải có ca làm việc đang mở để hạch toán hoàn tiền.', 409, 'NO_OPEN_SHIFT');
@@ -2455,7 +2471,7 @@ export async function issuePostPaymentRefund({
       throw new AppError('Chỉ có thể hoàn tiền cho hóa đơn đã thanh toán.', 409);
     }
 
-    const cleanRefund = Math.trunc(Number(refundAmountVnd));
+    const cleanRefund = Number(refundAmountVnd);
     const maxRefundable = bill.paidAmountVnd - (bill.refundedAmountVnd || 0);
     if (!Number.isSafeInteger(cleanRefund) || cleanRefund <= 0 || cleanRefund > maxRefundable) {
       throw new AppError(
@@ -2560,7 +2576,10 @@ export async function issuePostPaymentRefund({
       reasonVi: adjustment.reasonVi,
     });
 
-    return { adjustment, bill, shiftExpectedCashVnd: activeShift.expectedClosingCashVnd };
+    const result = { adjustment, bill, shiftExpectedCashVnd: activeShift.expectedClosingCashVnd };
+    if (idempotencyKey) dbStore.saveIdempotency(tx, idempotencyKey, scope, 200, result);
+    socketHub.emitEvent('payment:refunded', { billId: bill.id, shiftId: activeShift.id });
+    return result;
   });
 }
 

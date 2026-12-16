@@ -589,6 +589,7 @@ apiRouter.post(
         paymentChannel: req.body?.paymentChannel,
         reasonVi: req.body?.reasonVi,
         actorUser: req.user,
+        idempotencyKey: req.body?.idempotencyKey,
       });
       res.json({ success: true, data });
     } catch (err) {
