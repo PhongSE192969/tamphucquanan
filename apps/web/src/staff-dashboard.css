@@ -109,6 +109,15 @@
 .staff-section :is(input, textarea)::placeholder { color: #91a099; }
 .staff-section :is(input, select, textarea):focus { border-color: var(--staff-teal); }
 .staff-section textarea { resize: vertical; min-height: 84px; }
+.staff-shift-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px 20px; margin-top: 12px; }
+.staff-shift-details dt { color: var(--staff-muted); font-size: 11px; }
+.staff-shift-details dd { margin: 3px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.staff-section .staff-shift-details + .font-bold { margin-top: 12px; line-height: 1.9; }
+.staff-section td p { white-space: normal; overflow-wrap: anywhere; }
+.staff-audit-values { margin-top: 7px; display: grid; gap: 4px; }
+.staff-audit-values > div { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 1fr); gap: 12px; }
+.staff-audit-values dt { color: var(--staff-muted); }
+.staff-audit-values dd { margin: 0; font-weight: 500; }
 .staff-section form > div > label { font-weight: 500; }
 .staff-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .staff-metrics > div:last-child { grid-column: 1 / -1; }
@@ -132,6 +141,7 @@
 .staff-menu-status button { min-height: 34px; }
 .staff-menu-status button[aria-pressed=true] { box-shadow: 0 0 0 2px white, 0 0 0 3px #bfd5c8; }
 .staff-open-shift { max-width: none; }
+.staff-shift-page { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
 .staff-bank-summary > svg { color: var(--staff-teal); }
 .staff-bank-summary > strong { display: block; }
 .staff-bank-summary p { color: var(--staff-muted); font-size: 12px; }
@@ -200,6 +210,7 @@
   .staff-admin-grid.is-manager .staff-admin-secondary > :first-child { grid-column: 2; grid-row: 1 / span 2; }
 }
 @container (min-width: 900px) {
+  .staff-shift-page { grid-template-columns: 320px minmax(0, 1fr); }
   .staff-menu-grid.has-editor { grid-template-columns: minmax(0, 1fr) 320px; }
   .staff-payment-grid.has-detail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .staff-metrics { grid-template-columns: repeat(5, minmax(0, 1fr)); }

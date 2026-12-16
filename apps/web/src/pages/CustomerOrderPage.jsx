@@ -12,6 +12,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { displayDate, displayTime, displayText } from '../utils/display.js';
 import { BrandMark } from '../components/PublicHeader.jsx';
 import {
   Utensils,
@@ -60,7 +61,7 @@ const MAX_ITEM_QUANTITY = 50;
 export default function CustomerOrderPage() {
   const { tableCode = 'A01' } = useParams();
   const [searchParams] = useSearchParams();
-  const qrTokenFromUrl = searchParams.get('k') || 'qrtok_a01_8f9e2d1c';
+  const qrTokenFromUrl = searchParams.get('k') || '';
 
   const [menuData, setMenuData] = useState({ restaurant: null, categories: [], items: [] });
   const [sessionBundle, setSessionBundle] = useState(null);
@@ -95,7 +96,7 @@ export default function CustomerOrderPage() {
   const [errorBanner, setErrorBanner] = useState(null);
 
   const showToast = useCallback((message, type = 'success') => {
-    setToast({ message, type });
+    setToast({ message: displayText(message), type });
     clearTimeout(toastTimer.current);
     if (type !== 'error') {
       toastTimer.current = setTimeout(() => setToast(null), type === 'warning' ? 8000 : 4500);
@@ -598,7 +599,7 @@ export default function CustomerOrderPage() {
           <div data-status={session.status} className="session-state mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs">
             <div className="flex items-center gap-1.5">
               <span aria-hidden="true" className={`session-dot inline-block w-2 h-2 rounded-full ${session.status === SESSION_STATUS.ACTIVE ? 'animate-pulse' : ''}`} />
-              <span>Mã phiên: <strong>{session.sessionCode}</strong></span>
+              <span>Khách vào lúc {displayTime(session.openedAt)}</span>
             </div>
             <span className="bg-black/20 px-2.5 py-0.5 rounded-full font-medium">
               {SESSION_STATUS_LABELS_VI[session.status] || session.status}
@@ -611,7 +612,7 @@ export default function CustomerOrderPage() {
         <div role="alert" className={`session-error m-4 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-start gap-2.5 ${!session ? 'session-error-initial' : ''}`}>
           <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
-            <h2 className="font-bold">{session ? 'Chưa cập nhật được phiên bàn' : 'Chưa thể mở thực đơn'}</h2>
+            <h2 className="font-bold">{session ? 'Chưa cập nhật được thông tin bàn' : 'Chưa thể mở thực đơn'}</h2>
             <p className="mt-0.5">{errorBanner}</p>
             <p className="session-error-help">Quý khách kiểm tra kết nối và thử lại. Nếu vẫn gặp lỗi, vui lòng nhờ nhân viên hỗ trợ tại bàn.</p>
             <button type="button" disabled={refreshing} className="session-retry mt-3 font-bold" onClick={loadMenuAndSession}>
@@ -626,8 +627,8 @@ export default function CustomerOrderPage() {
         <div className="session-complete-notice" role="status">
           <Receipt size={22} aria-hidden="true" />
           <div>
-            <h2>Phiên phục vụ đã kết thúc</h2>
-            <p>Quý khách vẫn có thể xem lại đơn và hóa đơn. Để gọi thêm món, vui lòng nhờ nhân viên hỗ trợ phiên mới.</p>
+            <h2>Bàn đã kết thúc phục vụ</h2>
+            <p>Bạn có thể xem lại món đã gọi và hóa đơn. Nếu cần gọi thêm, hãy nhờ nhân viên hỗ trợ.</p>
           </div>
         </div>
       )}
@@ -638,7 +639,7 @@ export default function CustomerOrderPage() {
           <div className="text-xs text-amber-900">
             <div className="font-bold flex items-center gap-1.5 text-amber-800">
               <Clock className="w-4 h-4" />
-              Đang chờ xác nhận thanh toán ({formatVnd(bill.balanceDueVnd)})
+              Đang chờ nhân viên xác nhận tiền ({formatVnd(bill.balanceDueVnd)})
             </div>
             <p className="mt-0.5">
               Hóa đơn đang tạm khóa gọi thêm món để đảm bảo chính xác số tiền thanh toán.
@@ -944,7 +945,7 @@ export default function CustomerOrderPage() {
                     </div>
                     {c.quantity >= MAX_ITEM_QUANTITY && <p className="cart-limit-note">Số lượng tối đa cho mỗi món trong một lần gọi: {MAX_ITEM_QUANTITY}.</p>}
                     {!menuData.items.some((item) => item.id === c.menuItemId && item.availabilityStatus === MENU_AVAILABILITY.AVAILABLE) && (
-                      <p className="cart-unavailable" role="status"><AlertTriangle size={16} aria-hidden="true" />Món hiện không khả dụng. Quý khách vui lòng bỏ món khỏi giỏ và chọn món khác.</p>
+                      <p className="cart-unavailable" role="status"><AlertTriangle size={16} aria-hidden="true" />Món này hiện không phục vụ. Bạn vui lòng chọn món khác.</p>
                     )}
                     <label className="cart-note-label" htmlFor={`cart-note-${c.menuItemId}`}>Ghi chú cho bếp <span>(không bắt buộc)</span></label>
                     <textarea
@@ -961,7 +962,7 @@ export default function CustomerOrderPage() {
                 ))}
               </div>
 
-              <label className="cart-note-label" htmlFor="order-note">Yêu cầu chung cho đợt gọi <span>(không bắt buộc)</span></label>
+              <label className="cart-note-label" htmlFor="order-note">Ghi chú cho lần gọi này <span>(không bắt buộc)</span></label>
               <textarea
                 id="order-note"
                 rows={2}
@@ -989,7 +990,7 @@ export default function CustomerOrderPage() {
                   disabled={submitting || isOrderingBlocked || hasUnavailableCartItems}
                   className="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:bg-slate-400 text-white font-bold text-sm shadow-md"
                 >
-                  {submitting ? 'Đang gửi đơn...' : hasUnavailableCartItems ? 'Kiểm tra món trong giỏ' : 'Gửi Đơn Xuống Bếp'}
+                  {submitting ? 'Đang gửi đơn...' : hasUnavailableCartItems ? 'Kiểm tra món trong giỏ' : 'Gửi món cho bếp'}
                 </button>
               </div>
             </div>
@@ -1037,9 +1038,9 @@ export default function CustomerOrderPage() {
                       <span className="order-batch" aria-hidden="true">{String(ord.batchNumber).padStart(2, '0')}</span>
                       <div>
                       <span className="text-xs font-bold text-amber-700">
-                        Đợt gọi #{ord.batchNumber}
+                        Lần gọi {ord.batchNumber}
                       </span>
-                      <p className="order-code">{ord.orderCode}</p>
+                      <p className="order-code">{displayDate(ord.submittedAt)}</p>
                       <time dateTime={ord.submittedAt} className="text-[11px] text-slate-500">
                         Lúc {new Date(ord.submittedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                       </time>
@@ -1103,7 +1104,7 @@ export default function CustomerOrderPage() {
               onClick={() => setActiveTab('BILL')}
               className="flex-1 py-2.5 rounded-xl bg-amber-600 text-white font-bold text-xs"
             >
-              Xem hóa đơn & Thanh toán
+              Xem hóa đơn
             </button>
           </div>
         </div>
@@ -1117,10 +1118,10 @@ export default function CustomerOrderPage() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h2 className="font-bold text-slate-900 text-sm">
-                  Hóa đơn thanh toán: {bill.billCode}
+                  Hóa đơn của bàn {tableCode}
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Bàn {bill.tableCode || sessionBundle?.table?.tableCode || tableCode} • Phiên {session?.sessionCode}
+                  Ngày {displayDate(session?.openedAt)} · Khách vào lúc {displayTime(session?.openedAt)}
                 </p>
               </div>
               <span
@@ -1151,7 +1152,7 @@ export default function CustomerOrderPage() {
               </div>
               {bill.paidAmountVnd > 0 && (
                 <div className="flex justify-between text-emerald-700 font-semibold">
-                  <span>Đã thanh toán (Xác thực):</span>
+                  <span>Đã nhận tiền:</span>
                   <span>{formatVnd(bill.paidAmountVnd)}</span>
                 </div>
               )}
@@ -1170,7 +1171,7 @@ export default function CustomerOrderPage() {
                 Thanh toán hoàn tất
               </h3>
               <p className="text-xs text-emerald-800">
-                Hóa đơn {bill.billCode}{!confirmedCompletion && ` (${formatVnd(bill.totalAmountVnd)})`} đã được xác nhận thu đủ.
+                Hóa đơn của bàn {tableCode}{!confirmedCompletion && ` (${formatVnd(bill.totalAmountVnd)})`} đã được xác nhận thu đủ.
                 Cảm ơn quý khách và hẹn gặp lại!
               </p>
               {latestCashConf && (
@@ -1194,7 +1195,7 @@ export default function CustomerOrderPage() {
           ) : isSessionFinished ? (
             <div className="bill-no-balance menu-empty">
               <Receipt size={36} aria-hidden="true" />
-              <h3>Phiên phục vụ đã đóng</h3>
+              <h3>Bàn đã thanh toán</h3>
               <p>Không thể tiếp tục thanh toán hoặc gọi món trong phiên này. Vui lòng nhờ nhân viên hỗ trợ nếu cần đối chiếu hóa đơn cuối cùng.</p>
             </div>
           ) : bill.balanceDueVnd <= 0 ? (
@@ -1224,7 +1225,7 @@ export default function CustomerOrderPage() {
                   <Banknote className="w-5 h-5 text-amber-600 shrink-0" />
                   <div>
                     <div className="font-bold text-xs">Tiền mặt tại bàn</div>
-                    <div className="text-[10px] text-slate-500">Khai báo & Tính tiền thối</div>
+                    <div className="text-[10px] text-slate-500">Nhân viên nhận tiền tại bàn</div>
                   </div>
                 </button>
 
@@ -1245,7 +1246,7 @@ export default function CustomerOrderPage() {
                   <QrCode className="w-5 h-5 text-amber-600 shrink-0" />
                   <div>
                     <div className="font-bold text-xs">Chuyển khoản VietQR</div>
-                    <div className="text-[10px] text-slate-500">Quét mã chuẩn NAPAS</div>
+                    <div className="text-[10px] text-slate-500">Quét mã bằng ứng dụng ngân hàng</div>
                   </div>
                 </button>
               </div>
@@ -1256,7 +1257,7 @@ export default function CustomerOrderPage() {
                   <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 text-xs space-y-1">
                     <div className="font-bold text-amber-900 flex items-center gap-1.5">
                       <ShieldCheck className="w-4 h-4 text-amber-700" />
-                      Bước 1: Khai báo số tiền mặt đưa cho nhân viên
+                      Bạn đưa nhân viên bao nhiêu tiền?
                     </div>
                     <p className="text-amber-800">
                       Vui lòng chọn hoặc nhập số tiền mặt quý khách đưa để hệ thống tính sẵn tiền thừa
@@ -1291,7 +1292,7 @@ export default function CustomerOrderPage() {
 
                   <div>
                     <label htmlFor="declared-cash" className="block text-xs font-semibold text-slate-700 mb-1">
-                      Số tiền mặt khách đưa (VND):
+                      Số tiền bạn đưa (đ):
                     </label>
                     <input
                       id="declared-cash"
@@ -1359,7 +1360,7 @@ export default function CustomerOrderPage() {
                           : CASH_DECLARATION_STATUS_LABELS_VI[latestCashDecl.status] || latestCashDecl.status}
                       </div>
                       <div className="text-amber-800">
-                        Mã khai báo: <strong>{latestCashDecl.declarationCode}</strong> • Trạng thái:{' '}
+                        Tình trạng nhận tiền:{' '}
                         <strong>
                           {CASH_DECLARATION_STATUS_LABELS_VI[latestCashDecl.status] ||
                             latestCashDecl.status}
@@ -1373,7 +1374,7 @@ export default function CustomerOrderPage() {
                           </div>
                         </div>
                         <div className="bg-white p-2 rounded-lg border border-amber-200">
-                          <div className="text-[10px] text-slate-500">Khách khai đưa</div>
+                          <div className="text-[10px] text-slate-500">Bạn đã báo đưa</div>
                           <div className="font-bold text-amber-700">
                             {formatVnd(latestCashDecl.declaredCashTenderedVnd)}
                           </div>
@@ -1412,7 +1413,7 @@ export default function CustomerOrderPage() {
                           </div>
                         )}
                         <div className="text-xs font-bold text-slate-800 mt-2">
-                          Quét bằng mọi ứng dụng Ngân hàng (VietQR / NAPAS 247)
+                          Quét mã bằng ứng dụng ngân hàng
                         </div>
                       </div>
 
@@ -1468,7 +1469,7 @@ export default function CustomerOrderPage() {
                           : 'Tôi đã hoàn tất chuyển khoản trên App Ngân hàng'}
                       </button>
                       <p className="text-[11px] text-slate-500">
-                        * Lưu ý: Hóa đơn chỉ được đóng sau khi hệ thống/quản lý xác thực tiền đã vào tài khoản nhà hàng.
+                        Nhân viên sẽ xác nhận sau khi kiểm tra tiền đã vào tài khoản.
                       </p>
                       </> : (
                         <div className="qr-unavailable text-sm text-slate-600" role="status">
@@ -1560,7 +1561,7 @@ export default function CustomerOrderPage() {
               </div>
               {selectedItemInCart && <p className="menu-detail-selected" role="status">Đã chọn {selectedItemInCart.quantity} món · Có thể thêm ghi chú trong giỏ hàng.</p>}
               {isSessionFinished
-                ? <p className="menu-detail-selected">Phiên phục vụ đã kết thúc. Vui lòng nhờ nhân viên hỗ trợ phiên mới để gọi thêm món.</p>
+                ? <p className="menu-detail-selected">Bàn đã kết thúc phục vụ. Vui lòng nhờ nhân viên hỗ trợ phiên mới để gọi thêm món.</p>
                 : isBillLocked && <p className="menu-detail-selected">Hóa đơn đang chờ thanh toán. Vui lòng mở khóa để gọi thêm món.</p>}
             </div>
           </>

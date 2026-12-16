@@ -48,8 +48,8 @@ export const SESSION_STATUS_LABELS_VI = Object.freeze({
   BILL_REQUESTED: 'Khách yêu cầu thanh toán',
   PAYMENT_IN_PROGRESS: 'Đang thanh toán (Đã khóa thêm món)',
   PAID: 'Đã thanh toán',
-  CLOSED: 'Đã đóng phiên',
-  CANCELLED: 'Đã hủy phiên',
+  CLOSED: 'Đã kết thúc',
+  CANCELLED: 'Đã hủy lượt khách',
 });
 
 export const MENU_AVAILABILITY = Object.freeze({
@@ -174,9 +174,9 @@ export const SHIFT_STATUS = Object.freeze({
 export const SHIFT_STATUS_LABELS_VI = Object.freeze({
   OPEN: 'Ca đang mở',
   CLOSING_COUNT: 'Đang kiểm quỹ cuối ca',
-  PENDING_MANAGER_APPROVAL: 'Chờ quản lý duyệt chênh lệch',
-  CLOSED_BALANCED: 'Đã đóng ca (Khớp quỹ 100%)',
-  CLOSED_WITH_DISCREPANCY: 'Đã đóng ca (Có chênh lệch đã giải trình)',
+  PENDING_MANAGER_APPROVAL: 'Chờ quản lý kiểm tra',
+  CLOSED_BALANCED: 'Đã chốt, khớp tiền',
+  CLOSED_WITH_DISCREPANCY: 'Đã chốt, có chênh lệch',
   LOCKED: 'Đã khóa sổ ca',
 });
 

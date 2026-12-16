@@ -28,7 +28,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
 
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = 'Đăng nhập hệ thống · Tâm Phúc';
+    document.title = 'Đăng nhập · Tâm Phúc';
     window.scrollTo({ top: 0, behavior: 'instant' });
     return () => { document.title = previousTitle; };
   }, []);
@@ -61,13 +61,13 @@ export default function StaffLoginPage({ onLoginSuccess }) {
 
   return (
     <div className="tp-public tp-login">
-      <a className="tp-skip-link" href="#login-form">Đến form đăng nhập</a>
+      <a className="tp-skip-link" href="#login-form">Đến phần đăng nhập</a>
       <PublicHeader compact />
       <main className="tp-login-main">
         <section className="tp-login-welcome" aria-labelledby="login-story-title">
           <span className="tp-eyebrow">TỪ GIAN BẾP ĐẾN BÀN ĂN</span>
           <h2 id="login-story-title">Bữa ngon bắt đầu<br />từ <em>người tận tâm.</em></h2>
-          <p>Một không gian chung để chăm chút từng món ăn, từng lượt phục vụ và từng bữa vui bên nhau.</p>
+          <p>Xem đơn, phục vụ khách và quản lý công việc hằng ngày tại nhà hàng.</p>
           <div className="tp-login-photo">
             <img src="/images/vietnamese-table.jpg" width="1536" height="1024" alt="Mâm cơm Việt với những món ăn thân quen" decoding="async" />
             <span><Heart size={16} /> Mỗi bữa ăn, một niềm vui.</span>
@@ -77,7 +77,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
           <span className="tp-auth-icon"><KeyRound size={24} aria-hidden="true" /></span>
           <span className="tp-eyebrow">KHÔNG GIAN NHÂN VIÊN</span>
           <h1 id="login-title">Chào mừng<br />bạn trở lại.</h1>
-          <p className="tp-auth-description">Đăng nhập để cùng Tâm Phúc chuẩn bị những bữa ăn thật trọn vẹn.</p>
+          <p className="tp-auth-description">Đăng nhập bằng tài khoản nhân viên của bạn.</p>
           {error && <div role="alert" className="tp-auth-error">{error}</div>}
           <form id="login-form" tabIndex={-1} onSubmit={handleSubmit} aria-busy={loading}>
             <div>
@@ -97,7 +97,7 @@ export default function StaffLoginPage({ onLoginSuccess }) {
             </div>
             <button type="submit" disabled={loading} className="tp-button tp-button-primary tp-auth-submit">
               {loading ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : null}
-              {loading ? 'Đang xác thực…' : 'Đăng nhập hệ thống'}
+              {loading ? 'Đang xác thực…' : 'Đăng nhập'}
               {!loading && <ArrowRight size={18} aria-hidden="true" />}
             </button>
           </form>

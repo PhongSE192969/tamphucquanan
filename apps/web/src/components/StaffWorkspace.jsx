@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, ChevronLeft, ChevronRight, LogOut, Menu, RefreshCw, X } from 'lucide-react';
 import { ROLES, ROLE_LABELS_VI } from '@qr-restaurant/shared';
+import { displayDate, shiftName } from '../utils/display.js';
 import { BrandMark } from './PublicHeader.jsx';
 
 export default function StaffWorkspace({ user, items, activeSection, onNavigate, activeShift, refreshing, lastUpdated, onRefresh, onLogout, customerTable, children }) {
@@ -37,7 +38,7 @@ export default function StaffWorkspace({ user, items, activeSection, onNavigate,
   const menu = (mobile = false) => (
     <>
       <div className="staff-sidebar-heading">
-        <span>KHÔNG GIAN VẬN HÀNH</span>
+        <span>QUẢN LÝ NHÀ HÀNG</span>
         {mobile && <button type="button" className="staff-icon-button" onClick={() => setMobileOpen(false)} aria-label="Đóng menu"><X size={20} /></button>}
       </div>
       <nav className="staff-navigation" aria-label={mobile ? 'Menu vận hành trên điện thoại' : 'Menu vận hành'}>
@@ -51,8 +52,8 @@ export default function StaffWorkspace({ user, items, activeSection, onNavigate,
       <div className="staff-sidebar-footer">
         <div className={`staff-shift-dot ${activeShift || isKitchen ? 'is-active' : ''}`} />
         <div>
-          <strong>{isKitchen ? 'Không gian bếp' : activeShift ? 'Ca đang hoạt động' : 'Chưa mở ca làm việc'}</strong>
-          <small>{isKitchen ? 'Theo dõi tiến độ từng bàn' : activeShift?.shiftCode || 'Sẵn sàng cho ca mới'}</small>
+          <strong>{isKitchen ? 'Khu vực bếp' : activeShift ? 'Đang trong ca' : 'Chưa mở ca làm việc'}</strong>
+          <small>{isKitchen ? 'Theo dõi tiến độ từng bàn' : activeShift ? `${shiftName(activeShift)} · ${displayDate(activeShift.operatingDate)}` : 'Chọn Mở ca để bắt đầu'}</small>
         </div>
       </div>
       {!mobile && <button type="button" className="staff-sidebar-collapse" onClick={() => setExpanded(!expanded)} aria-label={expanded ? 'Thu gọn menu' : 'Mở rộng menu'}>{expanded ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}<span>Thu gọn menu</span></button>}
