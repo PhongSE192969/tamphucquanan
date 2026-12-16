@@ -40,16 +40,34 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${staffToken}`;
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    body: options.body ? JSON.stringify(options.body) : undefined,
-  });
+  let response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      signal: options.signal || AbortSignal.timeout(20000),
+      headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+    });
+  } catch (cause) {
+    const error = new Error(options.body
+      ? 'Chưa nhận được phản hồi từ máy chủ. Kiểm tra lại hóa đơn trước khi thử lại; yêu cầu có thể đã được ghi nhận.'
+      : 'Không kết nối được với máy chủ. Vui lòng thử lại.');
+    error.code = 'NETWORK_ERROR';
+    error.cause = cause;
+    throw error;
+  }
 
-  const json = await response.json().catch(() => ({
-    success: false,
-    error: { message: 'Không thể đọc phản hồi từ máy chủ.' },
-  }));
+  let json;
+  try {
+    json = await response.json();
+  } catch (cause) {
+    const error = new Error(options.body
+      ? 'Kết nối bị ngắt khi nhận phản hồi. Kiểm tra lại hóa đơn trước khi thử lại; yêu cầu có thể đã được ghi nhận.'
+      : 'Không đọc được dữ liệu từ máy chủ. Vui lòng thử lại.');
+    error.code = 'NETWORK_ERROR';
+    error.cause = cause;
+    throw error;
+  }
 
   if (!response.ok || json.success === false) {
     const err = new Error(json?.error?.message || 'Yêu cầu thất bại.');

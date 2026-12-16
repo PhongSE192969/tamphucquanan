@@ -101,6 +101,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
 
   // Form states: Step 2 Cash Confirmation
   const [selectedBillForCash, setSelectedBillForCash] = useState(null);
+  const [cashRequestKey, setCashRequestKey] = useState('');
   const [cashReceivedInput, setCashReceivedInput] = useState('');
   const [cashChangeInput, setCashChangeInput] = useState('0');
   const [discrepancyReasonCode, setDiscrepancyReasonCode] = useState('CUSTOMER_FOUND_EXACT_CHANGE');
@@ -376,6 +377,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
     const bill = tableObj.activeBill;
     const decl = tableObj.pendingCashDeclaration;
     if (!bill) return;
+    setCashRequestKey(crypto.randomUUID());
     setSelectedTransferForVerify(null);
     setSelectedBillForRefund(null);
     setSelectedBillForCash({
@@ -392,11 +394,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
   // BƯỚC 2: XÁC NHẬN THU TIỀN MẶT VẬT LÝ
   const handleConfirmStaffCash = async (e) => {
     e.preventDefault();
-    if (!selectedBillForCash) return;
+    if (!selectedBillForCash || busy) return;
     setBusy(true);
     try {
-      const received = Math.trunc(Number(cashReceivedInput));
-      const change = Math.trunc(Number(cashChangeInput));
+      const received = Number(cashReceivedInput);
+      const change = Number(cashChangeInput);
       await apiRequest('/payments/cash-confirmation', {
         method: 'POST',
         body: {
@@ -406,7 +408,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
           actualChangeReturnedVnd: change,
           discrepancyReasonCode,
           discrepancyExplanation,
-          idempotencyKey: `sconf-${selectedBillForCash.bill.id}-${Date.now()}`,
+          idempotencyKey: cashRequestKey,
         },
       });
       notify(
@@ -1437,7 +1439,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </label>
                         <input id="staff-cashReceivedInput"
                           type="number"
-                          step="1000"
+                          step="1"
                           value={cashReceivedInput}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -1459,7 +1461,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </label>
                         <input id="staff-cashChangeInput"
                           type="number"
-                          step="1000"
+                          step="1"
                           value={cashChangeInput}
                           onChange={(e) => setCashChangeInput(e.target.value)}
                           className="w-full px-3 py-2 rounded-xl border border-slate-300 font-bold text-sm"
@@ -1474,15 +1476,15 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                       </span>
                       <span className="text-base font-extrabold text-emerald-700">
                         {formatVnd(
-                          (Math.trunc(Number(cashReceivedInput)) || 0) -
-                            (Math.trunc(Number(cashChangeInput)) || 0)
+                          (Number(cashReceivedInput) || 0) -
+                            (Number(cashChangeInput) || 0)
                         )}
                       </span>
                     </div>
 
                     {/* Tự động phát hiện chênh lệch với khai báo Bước 1 của khách */}
                     {selectedBillForCash.declaration &&
-                      Math.trunc(Number(cashReceivedInput)) !==
+                      Number(cashReceivedInput) !==
                         selectedBillForCash.declaration.declaredCashTenderedVnd && (
                         <div className="p-3.5 rounded-xl bg-red-50 border-2 border-red-300 space-y-2.5 text-xs">
                           <div className="font-extrabold text-red-800 flex items-center gap-1.5">
@@ -1495,7 +1497,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                               {formatVnd(selectedBillForCash.declaration.declaredCashTenderedVnd)}
                             </strong>{' '}
                             nhưng bạn nhập thực nhận{' '}
-                            <strong>{formatVnd(Math.trunc(Number(cashReceivedInput)))}</strong>. Bản
+                            <strong>{formatVnd(Number(cashReceivedInput))}</strong>. Bản
                             khai báo gốc của khách sẽ được giữ nguyên trong lịch sử kiểm toán. Vui
                             lòng chọn lý do giải trình:
                           </p>
@@ -2015,7 +2017,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </label>
                   <input id="staff-newMenuPrice"
                     type="number"
-                    step="1000"
+                    step="1"
                     value={newMenuPrice}
                     onChange={(e) => setNewMenuPrice(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
@@ -2133,7 +2135,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                         </select>
                         <input aria-label="Số tiền thu chi"
                           type="number"
-                          step="1000"
+                          step="1"
                           placeholder="Số tiền (đ)"
                           value={movementAmountInput}
                           onChange={(e) => setMovementAmountInput(e.target.value)}
@@ -2181,7 +2183,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </label>
                     <input id="staff-actualCountedCashInput"
                       type="number"
-                      step="1000"
+                      step="1"
                       value={actualCountedCashInput}
                       onChange={(e) => setActualCountedCashInput(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-extrabold text-base"
@@ -2285,7 +2287,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   </label>
                   <input id="staff-newShiftOpeningCash"
                     type="number"
-                    step="1000"
+                    step="1"
                     placeholder="Nhập tiền mặt có trong két" min="0" value={newShiftOpeningCash}
                     onChange={(e) => setNewShiftOpeningCash(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"

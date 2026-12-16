@@ -177,9 +177,10 @@ export default function CustomerOrderPage() {
         access.closed = true;
         if (sessionAccessRef.current?.sessionId === access.sessionId) sessionAccessRef.current.closed = true;
         setErrorBanner(null);
-        setSessionBundle((current) => current?.session?.id === access.sessionId
+        setSessionBundle((current) => err.details?.receipt || (current?.session?.id === access.sessionId
           ? { ...current, session: { ...current.session, status: SESSION_STATUS.CLOSED } }
-          : current);
+          : current));
+        if (err.details?.receipt) { menuDialogRef.current?.close(); setActiveTab('BILL'); }
       } else {
         setErrorBanner(err.message);
       }
