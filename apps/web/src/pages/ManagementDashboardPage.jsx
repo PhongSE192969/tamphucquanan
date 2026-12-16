@@ -288,6 +288,10 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       notify(payload.message, 'error');
       handleRefresh();
     };
+    const handleSync = (payload) => {
+      if (payload?.change === 'security:alert') notify('Có thao tác thay đổi tài khoản nhận tiền bị chặn. Vui lòng kiểm tra.', 'error');
+      handleRefresh();
+    };
     const refreshEvents = [
       'order:status_changed', 'order:item_cancelled',
       'table:session_opened', 'table:created', 'session:activated',
@@ -295,13 +299,15 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       'bill:unlocked', 'bill:discount_updated',
       'payment:cash_confirmed', 'payment:cash_declaration_rejected', 'payment:refunded',
       'payment:vietqr_generated', 'payment:vietqr_verified', 'payment:vietqr_rejected',
-      'shift:opened', 'shift:reconciled', 'shift:closed',
+      'shift:opened', 'shift:reconciled', 'shift:closed', 'shift:cash_movement_recorded',
+      'auth:staff:ok',
     ];
     socket.on('connect', handleConnect);
     socket.on('order:new', handleNewOrder);
     socket.on('payment:cash_declared', handleCashDeclared);
     socket.on('payment:vietqr_customer_claimed', handleTransferClaimed);
     socket.on('security:alert', handleSecurityAlert);
+    socket.on('sync:required', handleSync);
     for (const event of refreshEvents) socket.on(event, handleRefresh);
     if (socket.connected) authenticate();
 
@@ -312,6 +318,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       socket.off('payment:cash_declared', handleCashDeclared);
       socket.off('payment:vietqr_customer_claimed', handleTransferClaimed);
       socket.off('security:alert', handleSecurityAlert);
+      socket.off('sync:required', handleSync);
       for (const event of refreshEvents) socket.off(event, handleRefresh);
     };
   }, [loadAllData, notify]);

@@ -130,7 +130,6 @@ export default function CustomerOrderPage() {
     const access = previousAccess?.tableCode === tableCode.trim().toUpperCase() && previousAccess.qrToken === qrTokenFromUrl
       ? previousAccess
       : null;
-    if (access?.closed) return;
     const sequence = ++loadSequenceRef.current;
     setRefreshing(true);
     try {
@@ -147,10 +146,11 @@ export default function CustomerOrderPage() {
         }),
       ]);
       // A response started before the payment event must not reopen the old UI.
-      if (sequence !== loadSequenceRef.current || currentSessionIsClosed()) return;
+      if (sequence !== loadSequenceRef.current || (currentSessionIsClosed() && ![SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(scanRes?.session?.status))) return;
       setErrorBanner(null);
       setMenuData(menuRes);
       setSessionBundle(scanRes);
+      setPaymentCompletion(null);
       if (scanRes?.session) {
         sessionAccessRef.current = {
           tableCode: tableCode.trim().toUpperCase(),
@@ -172,11 +172,12 @@ export default function CustomerOrderPage() {
         setDeclaredCashInput(String(scanRes.bill.balanceDueVnd));
       }
     } catch (err) {
-      if (sequence !== loadSequenceRef.current || currentSessionIsClosed()) return;
+      if (sequence !== loadSequenceRef.current) return;
       if (access && err.code === 'SESSION_ALREADY_CLOSED') {
         access.closed = true;
         if (sessionAccessRef.current?.sessionId === access.sessionId) sessionAccessRef.current.closed = true;
         setErrorBanner(null);
+        setPaymentCompletion(null);
         setSessionBundle((current) => err.details?.receipt || (current?.session?.id === access.sessionId
           ? { ...current, session: { ...current.session, status: SESSION_STATUS.CLOSED } }
           : current));
@@ -200,22 +201,34 @@ export default function CustomerOrderPage() {
   useEffect(() => {
     if (!sessionBundle?.session?.id) return;
     const socket = getSocket();
+    let resyncTimer;
+    const handleResync = () => {
+      if (resyncTimer) return;
+      resyncTimer = setTimeout(() => {
+        resyncTimer = null;
+        loadMenuAndSession();
+      }, 150);
+    };
     const handleRealtimeRefresh = () => {
       loadMenuAndSession();
     };
     const joinSession = () => {
-      if (sessionAccessRef.current?.closed) return;
-      socket.emit('join:table-session', {
+      socket.emit(sessionAccessRef.current?.closed ? 'join:receipt' : 'join:table-session', {
         tableSessionId: sessionBundle.session.id,
         customerAccessToken: sessionBundle.session.customerAccessToken,
       });
     };
     const handleConnect = () => {
       joinSession();
-      handleRealtimeRefresh();
+      handleResync();
     };
     socket.on('connect', handleConnect);
     if (socket.connected) joinSession();
+    socket.on('joined:table-session', handleResync);
+    socket.on('joined:receipt', handleResync);
+    socket.on('join:table-session:error', handleResync);
+    socket.on('sync:required', handleResync);
+    socket.on('payment:refunded', handleResync);
 
     const handleConfirmedPayment = (payload, message) => {
       const access = sessionAccessRef.current;
@@ -259,6 +272,12 @@ export default function CustomerOrderPage() {
     socket.on('bill:unlocked', handleRealtimeRefresh);
 
     return () => {
+      clearTimeout(resyncTimer);
+      socket.off('joined:table-session', handleResync);
+      socket.off('joined:receipt', handleResync);
+      socket.off('join:table-session:error', handleResync);
+      socket.off('sync:required', handleResync);
+      socket.off('payment:refunded', handleResync);
       socket.off('connect', handleConnect);
       socket.off('order:new', handleRealtimeRefresh);
       socket.off('order:status_changed', handleRealtimeRefresh);
@@ -271,7 +290,7 @@ export default function CustomerOrderPage() {
       socket.off('payment:vietqr_verified', handleVietQrVerified);
       socket.off('bill:unlocked', handleRealtimeRefresh);
     };
-  }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, loadMenuAndSession, showToast]);
+  }, [sessionBundle?.session?.id, sessionBundle?.session?.customerAccessToken, sessionBundle?.session?.status, loadMenuAndSession, showToast]);
 
   const filteredItems = useMemo(() => {
     const normalize = (value) => value.toLocaleLowerCase('vi').normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
@@ -510,7 +529,7 @@ export default function CustomerOrderPage() {
   const bill = sessionBundle?.bill;
   const session = sessionBundle?.session;
   const confirmedCompletion = paymentCompletion?.billCode === bill?.billCode ? paymentCompletion : null;
-  const isBillPaid = bill?.status === BILL_STATUS.PAID || confirmedCompletion?.billStatus === BILL_STATUS.PAID;
+  const isBillPaid = [BILL_STATUS.PAID, BILL_STATUS.REFUNDED_PARTIAL, BILL_STATUS.REFUNDED_FULL].includes(bill?.status) || confirmedCompletion?.billStatus === BILL_STATUS.PAID;
   const isBillLocked = bill?.status === BILL_STATUS.LOCKED_FOR_PAYMENT || session?.status === SESSION_STATUS.PAYMENT_IN_PROGRESS;
   const isSessionFinished = [SESSION_STATUS.PAID, SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(session?.status);
   const isOrderingBlocked = isBillLocked || isSessionFinished;
@@ -1132,11 +1151,11 @@ export default function CustomerOrderPage() {
                     : 'bg-amber-100 text-amber-800'
                 }`}
               >
-                {isBillPaid ? BILL_STATUS_LABELS_VI[BILL_STATUS.PAID] : isSessionFinished ? 'Phiên đã đóng' : BILL_STATUS_LABELS_VI[bill.status] || bill.status}
+                {isBillPaid ? BILL_STATUS_LABELS_VI[bill.refundedAmountVnd > 0 ? bill.status : BILL_STATUS.PAID] : isSessionFinished ? 'Phiên đã đóng' : BILL_STATUS_LABELS_VI[bill.status] || bill.status}
               </span>
             </div>
 
-            {(!isSessionFinished || bill.status === BILL_STATUS.PAID) && <div className="space-y-1.5 text-xs text-slate-600">
+            {(!isSessionFinished || isBillPaid) && <div className="space-y-1.5 text-xs text-slate-600">
               <div className="flex justify-between">
                 <span>Tổng tiền món ăn:</span>
                 <span className="font-semibold text-slate-900">{formatVnd(bill.subtotalVnd)}</span>
@@ -1157,6 +1176,14 @@ export default function CustomerOrderPage() {
                   <span>{formatVnd(bill.paidAmountVnd)}</span>
                 </div>
               )}
+              {bill.refundedAmountVnd > 0 && <>
+                <div className="flex justify-between text-amber-800 font-semibold">
+                  <span>Đã hoàn cho khách:</span><span>{formatVnd(bill.refundedAmountVnd)}</span>
+                </div>
+                <div className="flex justify-between font-semibold">
+                  <span>Còn lại sau hoàn tiền:</span><span>{formatVnd(Math.max(0, bill.paidAmountVnd - bill.refundedAmountVnd))}</span>
+                </div>
+              </>}
               <div className={`bill-balance flex justify-between text-sm font-bold ${bill.balanceDueVnd > 0 ? 'text-red-700' : 'text-emerald-700'}`}>
                 <span>Số tiền còn phải thanh toán:</span>
                 <span>{formatVnd(bill.balanceDueVnd)}</span>
@@ -1169,11 +1196,12 @@ export default function CustomerOrderPage() {
             <div className="payment-success bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-5 text-center space-y-2">
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <h3 className="font-extrabold text-emerald-900 text-base">
-                Thanh toán hoàn tất
+                {bill.refundedAmountVnd > 0 ? 'Đã hoàn tiền cho khách' : 'Thanh toán hoàn tất'}
               </h3>
               <p className="text-xs text-emerald-800">
-                Hóa đơn của bàn {tableCode}{!confirmedCompletion && ` (${formatVnd(bill.totalAmountVnd)})`} đã được xác nhận thu đủ.
-                Cảm ơn quý khách và hẹn gặp lại!
+                {bill.refundedAmountVnd > 0
+                  ? `Nhà hàng đã hoàn ${formatVnd(bill.refundedAmountVnd)} cho hóa đơn của bàn ${tableCode}. Quý khách có thể xem lại biên lai thu tiền bên dưới.`
+                  : <>Hóa đơn của bàn {tableCode}{!confirmedCompletion && ` (${formatVnd(bill.totalAmountVnd)})`} đã được xác nhận thu đủ. Cảm ơn quý khách và hẹn gặp lại!</>}
               </p>
               {latestCashConf && (
                 <div className="mt-3 p-3 bg-white rounded-xl text-left text-xs space-y-1 border border-emerald-200">
