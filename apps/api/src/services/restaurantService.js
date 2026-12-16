@@ -38,6 +38,7 @@ import {
 } from '../utils/crypto.js';
 import { env } from '../config/env.js';
 import { socketHub } from '../realtime/socketHub.js';
+import { getRestaurantOperatingDate } from '../utils/date.js';
 
 // ============================================================================
 // HELPER: TÍNH LẠI TỔNG TIỀN HÓA ĐƠN TỪ CÁC MÓN HỢP LỆ TRONG PHIÊN BÀN
@@ -942,9 +943,10 @@ export async function activateTableSessionByStaff({ tableSessionId, actorUser })
       throw new AppError('Phiên bàn này đã đóng.', 400);
     }
 
+    const nowIso = new Date().toISOString();
     session.status = SESSION_STATUS.ACTIVE;
     session.activatedByUserId = actorUser.id;
-    session.activatedAt = new Date().toISOString();
+    session.activatedAt = nowIso;
 
     // Chuyển các đơn SUBMITTED của phiên này sang ACCEPTED cho bếp
     const pendingOrders = tx.orders.filter(
@@ -952,7 +954,13 @@ export async function activateTableSessionByStaff({ tableSessionId, actorUser })
     );
     for (const ord of pendingOrders) {
       ord.status = ORDER_STATUS.ACCEPTED;
-      ord.acceptedAt = new Date().toISOString();
+      ord.acceptedAt = nowIso;
+      for (const item of tx.orderItems) {
+        if (item.orderId === ord.id && item.status === ORDER_STATUS.SUBMITTED) {
+          item.status = ORDER_STATUS.ACCEPTED;
+          item.updatedAt = nowIso;
+        }
+      }
     }
 
     dbStore.appendAuditLog(tx, {
@@ -2601,7 +2609,7 @@ export async function openNewShift({
     if (!cashier) throw new AppError('Không tìm thấy nhân viên thu ngân chịu trách nhiệm.', 404);
 
     const nowIso = new Date().toISOString();
-    const todayDate = nowIso.slice(0, 10);
+    const todayDate = getRestaurantOperatingDate(new Date(nowIso));
 
     const newShift = {
       id: `shift-${crypto.randomUUID()}`,
