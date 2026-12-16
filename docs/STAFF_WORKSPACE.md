@@ -4,8 +4,8 @@ Màn `/admin` dùng chung bố cục cho quản lý, thu ngân, bếp và chủ 
 
 ## Bố cục và thao tác
 
-- Từ 1024px: menu ở **bên phải**, mở rộng 252px hoặc thu thành thanh biểu tượng 76px. Nút Menu và nút thu gọn đều điều khiển cùng thanh menu, có chuyển động khi đổi kích thước.
-- Dưới 1024px: Menu mở hộp thoại trượt từ phải. Có nút đóng, đóng bằng Escape hoặc bấm nền ngoài; giữ focus trong hộp thoại và trả focus về nút mở sau khi đóng. Menu hiển thị tên và vai trò đang đăng nhập.
+- Từ 1024px: menu ở **bên trái**, mở rộng 252px hoặc thu thành thanh biểu tượng 76px. Nút Menu và nút thu gọn đều điều khiển cùng thanh menu, có chuyển động khi đổi kích thước.
+- Dưới 1024px: Menu mở hộp thoại trượt từ trái. Có nút đóng, đóng bằng Escape hoặc bấm nền ngoài; giữ focus trong hộp thoại và trả focus về nút mở sau khi đóng. Menu hiển thị tên và vai trò đang đăng nhập.
 - Header và menu nằm trong khung `100dvh`; nội dung cuộn riêng. Bảng rộng cuộn trong vùng bảng, không kéo tràn cả trang. Các cột và form thu về một cột khi thiếu chiều rộng.
 - Tổng quan xếp sổ cái dưới hai thẻ ngắn, bên cạnh thống kê nhân sự. Các thẻ không bị kéo cao theo thẻ dài nhất. Nhân sự và kết nối cũng được xếp lại để giảm vùng trống.
 - Thu ngân chỉ hiện cột xác nhận khi cần; thực đơn của thu ngân/bếp dùng hết chiều rộng, không giữ chỗ cho form thêm món của quản lý.

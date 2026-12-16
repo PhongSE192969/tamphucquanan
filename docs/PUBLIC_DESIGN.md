@@ -7,7 +7,7 @@ Tham chiếu trực tiếp landing Greenova trong dự án `web_exe_nongnghiep_2
 - `/`: trang chủ mới với header desktop/mobile, hero, câu chuyện, thực đơn, hướng dẫn gọi món, FAQ và footer.
 - `/login`: cùng header, font và màu; form đứng trước phần giới thiệu trên màn hình nhỏ. Giữ nguyên API xác thực và logic đăng nhập.
 - `/m/table/:tableCode`: logo/header, ảnh chào mừng, font, màu hành động và các khối giỏ/thanh toán đồng bộ với trang chủ. Giữ nguyên luồng phiên, đơn và xác nhận thanh toán.
-- `/admin`: được thiết kế trong lượt riêng với [không gian vận hành và menu bên phải](STAFF_WORKSPACE.md), đồng bộ logo/font/màu của trang công khai.
+- `/admin`: được thiết kế trong lượt riêng với [không gian vận hành và menu bên trái](STAFF_WORKSPACE.md), đồng bộ logo/font/màu của trang công khai.
 
 Styles mới ở `apps/web/src/public-experience.css`, dùng lớp riêng để không áp dụng theme vào admin. Font Be Vietnam Pro được phục vụ từ `/fonts`, kèm giấy phép SIL OFL. Ảnh `/images/vietnamese-table.jpg`, `/images/fresh-rolls.jpg` và `/images/menu/` được tạo bằng imagegen. Phần giới thiệu dùng ảnh thương hiệu; thực đơn vẫn đọc bản ghi và đường dẫn ảnh từ API.
 
