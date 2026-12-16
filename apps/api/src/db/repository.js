@@ -5,6 +5,7 @@
 // ============================================================================
 
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   testSupabaseConnection,
   getSupabasePrismaClient,
@@ -92,10 +93,19 @@ function createEmptyState() {
 class TransactionalStore {
   constructor() {
     this.mutex = new AsyncMutex();
+    this.context = new AsyncLocalStorage();
     this.prismaClient = null;
     this.supabaseConnected = false;
     this.supabaseConnectionError = null;
     this.state = createEmptyState();
+  }
+
+  get state() {
+    return this.context.getStore()?.state || this._state;
+  }
+
+  set state(value) {
+    this._state = value;
   }
 
   async ensureConnected() {
@@ -138,8 +148,8 @@ class TransactionalStore {
   /**
    * Tải 100% trạng thái thực tế từ các bảng trên Supabase PostgreSQL (Không dùng dữ liệu mẫu cứng)
    */
-  async loadStateFromSupabase() {
-    if (!this.prismaClient) {
+  async loadStateFromSupabase(client = this.prismaClient, { publish = true } = {}) {
+    if (!client) {
       throw new Error('Chưa khởi tạo PrismaClient kết nối tới Supabase.');
     }
 
@@ -168,32 +178,32 @@ class TransactionalStore {
       idempotencyRecords,
       auditLogs,
     ] = await Promise.all([
-      this.prismaClient.restaurant.findFirst(),
-      this.prismaClient.role.findMany(),
-      this.prismaClient.user.findMany({ orderBy: { createdAt: 'asc' } }),
-      this.prismaClient.bankAccountConfig.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.menuCategory.findMany({ orderBy: { sortOrder: 'asc' } }),
-      this.prismaClient.menuItem.findMany({ orderBy: { createdAt: 'asc' } }),
-      this.prismaClient.menuAvailabilityLog.findMany({ orderBy: { changedAt: 'desc' }, take: 150 }),
-      this.prismaClient.restaurantTable.findMany({ orderBy: { tableCode: 'asc' } }),
-      this.prismaClient.tableSession.findMany({ orderBy: { openedAt: 'desc' } }),
-      this.prismaClient.order.findMany({ orderBy: { submittedAt: 'desc' } }),
-      this.prismaClient.orderItem.findMany({ orderBy: { createdAt: 'asc' } }),
-      this.prismaClient.bill.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.customerCashDeclaration.findMany({ orderBy: { declaredAt: 'desc' } }),
-      this.prismaClient.staffCashConfirmation.findMany({ orderBy: { confirmedAt: 'desc' } }),
-      this.prismaClient.bankTransferAttempt.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.paymentTransaction.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.shift.findMany({ orderBy: { openedAt: 'desc' } }),
-      this.prismaClient.cashDrawerMovement.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.shiftReconciliation.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.refundAndAdjustment.findMany({ orderBy: { createdAt: 'desc' } }),
-      this.prismaClient.financialLedgerEntry.findMany({ orderBy: { occurredAt: 'asc' } }),
-      this.prismaClient.idempotencyRecord.findMany({ orderBy: { createdAt: 'desc' }, take: 500 }),
-      this.prismaClient.auditLog.findMany({ orderBy: { occurredAt: 'desc' }, take: 250 }),
+      client.restaurant.findFirst(),
+      client.role.findMany(),
+      client.user.findMany({ orderBy: { createdAt: 'asc' } }),
+      client.bankAccountConfig.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.menuCategory.findMany({ orderBy: { sortOrder: 'asc' } }),
+      client.menuItem.findMany({ orderBy: { createdAt: 'asc' } }),
+      client.menuAvailabilityLog.findMany({ orderBy: { changedAt: 'desc' }, take: 150 }),
+      client.restaurantTable.findMany({ orderBy: { tableCode: 'asc' } }),
+      client.tableSession.findMany({ orderBy: { openedAt: 'desc' } }),
+      client.order.findMany({ orderBy: { submittedAt: 'desc' } }),
+      client.orderItem.findMany({ orderBy: { createdAt: 'asc' } }),
+      client.bill.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.customerCashDeclaration.findMany({ orderBy: { declaredAt: 'desc' } }),
+      client.staffCashConfirmation.findMany({ orderBy: { confirmedAt: 'desc' } }),
+      client.bankTransferAttempt.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.paymentTransaction.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.shift.findMany({ orderBy: { openedAt: 'desc' } }),
+      client.cashDrawerMovement.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.shiftReconciliation.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.refundAndAdjustment.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.financialLedgerEntry.findMany({ orderBy: { occurredAt: 'asc' } }),
+      client.idempotencyRecord.findMany({ orderBy: { createdAt: 'desc' } }),
+      client.auditLog.findMany({ orderBy: { occurredAt: 'desc' }, take: 250 }),
     ]);
 
-    this.state = {
+    const state = {
       restaurant: restaurant
         ? normalizeRowDates(restaurant, ['createdAt', 'updatedAt'])
         : null,
@@ -231,13 +241,14 @@ class TransactionalStore {
       auditLogs: auditLogs.map((r) => normalizeRowDates(r, ['occurredAt'])),
     };
 
-    return this.state;
+    if (publish) this.state = state;
+    return state;
   }
 
   /**
    * Đồng bộ nguyên tử (ACID) các bản ghi được thêm mới hoặc cập nhật trong giao dịch lên Supabase PostgreSQL
    */
-  async persistDiffToSupabase(before, after) {
+  async persistDiffToSupabase(before, after, transactionClient = null) {
     if (!this.prismaClient || !this.supabaseConnected) {
       throw new Error(
         'Mất kết nối tới Supabase PostgreSQL. Giao dịch tài chính đã bị hủy để bảo vệ toàn vẹn dữ liệu (Không dùng in-memory fallback).'
@@ -274,8 +285,7 @@ class TransactionalStore {
     const restaurantChanged =
       JSON.stringify(before.restaurant) !== JSON.stringify(after.restaurant);
 
-    await this.prismaClient.$transaction(
-      async (tx) => {
+    const persist = async (tx) => {
         if (restaurantChanged && after.restaurant) {
           const r = after.restaurant;
           await tx.restaurant.upsert({
@@ -663,9 +673,9 @@ class TransactionalStore {
             },
           });
         }
-      },
-      { maxWait: 15000, timeout: 30000 }
-    );
+    };
+    if (transactionClient) await persist(transactionClient);
+    else await this.prismaClient.$transaction(persist, { maxWait: 15000, timeout: 30000 });
   }
 
   async configureAndConnectSupabase({ databaseUrl, directUrl }) {
@@ -674,24 +684,52 @@ class TransactionalStore {
   }
 
   /**
-   * Thực thi giao dịch ACID nguyên tử với khóa tuần tự (Serializable Mutex Lock)
-   * và ghi trực tiếp lên Supabase PostgreSQL qua PrismaClient.$transaction.
+   * All writers lock the same PostgreSQL key before loading their working state.
+   * ReadCommitted is intentional: a worker waiting for the lock must load the
+   * previous worker's commit, rather than retain a snapshot from before the wait.
    */
   async withTransaction(fn) {
     await this.ensureConnected();
     const release = await this.mutex.acquire();
-    const snapshotBefore = structuredClone(this.state);
     try {
-      const result = await fn(this.state);
-      await this.persistDiffToSupabase(snapshotBefore, this.state);
+      let committedState;
+      const afterCommit = [];
+      const result = await this.prismaClient.$transaction(async (client) => {
+        // Fixed application namespace, shared by every API connected to this DB.
+        await client.$executeRaw`SELECT pg_advisory_xact_lock(1413565776, 1)`;
+        const state = await this.loadStateFromSupabase(client, { publish: false });
+        const before = structuredClone(state);
+        return this.context.run({ state, afterCommit }, async () => {
+          const value = await fn(state);
+          await this.persistDiffToSupabase(before, state, client);
+          committedState = state;
+          return value;
+        });
+      }, { isolationLevel: 'ReadCommitted', maxWait: 15000, timeout: 30000 });
+      this._state = committedState;
+      for (const notify of afterCommit) {
+        // A notification failure cannot turn a committed payment into a failed request.
+        try { notify(); } catch { console.error('Không gửi được thông báo sau giao dịch.'); }
+      }
       return result;
-    } catch (error) {
-      // Atomic Rollback
-      this.state = snapshotBefore;
-      throw error;
     } finally {
       release();
     }
+  }
+
+  async withReadSnapshot(fn) {
+    await this.ensureConnected();
+    const state = await this.prismaClient.$transaction(
+      (client) => this.loadStateFromSupabase(client, { publish: false }),
+      { isolationLevel: 'RepeatableRead', maxWait: 15000, timeout: 30000 }
+    );
+    return this.context.run({ state }, fn);
+  }
+
+  afterCommit(notify) {
+    const pending = this.context.getStore()?.afterCommit;
+    if (pending) pending.push(notify);
+    else notify();
   }
 
   findIdempotency(key, scope) {

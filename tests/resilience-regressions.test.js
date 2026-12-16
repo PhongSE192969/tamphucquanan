@@ -18,6 +18,7 @@ function fixture(t) {
   dbStore.state = state;
   t.after(() => { dbStore.state = original; });
   t.mock.method(dbStore, 'ensureConnected', async () => {});
+  t.mock.method(dbStore, 'withReadSnapshot', async (run) => run());
   t.mock.method(dbStore, 'initDatabaseConnection', async () => { throw new Error('Database access is forbidden in this unit suite'); });
   t.mock.method(dbStore, 'withTransaction', async (run) => run(state));
   return { state, app: createApp(), token: signStaffToken(state.users[0]) };

@@ -57,8 +57,7 @@ export const apiRouter = Router();
 // Đảm bảo dữ liệu luôn được nạp trực tiếp từ Supabase PostgreSQL trước mọi request
 apiRouter.use(async (_req, _res, next) => {
   try {
-    await dbStore.ensureConnected();
-    next();
+    await dbStore.withReadSnapshot(() => next());
   } catch (err) {
     next(err);
   }

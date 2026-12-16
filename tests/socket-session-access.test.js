@@ -9,6 +9,7 @@ import { SESSION_STATUS } from '@qr-restaurant/shared';
 
 // This suite uses isolated in-memory fixtures and never opens a database connection.
 test('Customer realtime room authorization', { timeout: 15000 }, async (t) => {
+  t.mock.method(dbStore, 'withReadSnapshot', async (run) => run());
   const previousSessions = dbStore.state.tableSessions;
   const activeSession = { id: 'socket-test-active', customerAccessToken: 'socket-test-valid-token', status: SESSION_STATUS.ACTIVE };
   dbStore.state.tableSessions = [
