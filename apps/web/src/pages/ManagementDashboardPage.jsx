@@ -121,6 +121,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
   const [actualCountedCashInput, setActualCountedCashInput] = useState('');
   const [cashierReconExplanation, setCashierReconExplanation] = useState('');
   const [managerReconNote, setManagerReconNote] = useState('');
+  const [shiftApprovalNotes, setShiftApprovalNotes] = useState({});
   const [newShiftName, setNewShiftName] = useState('Ca Tối (16:00 - 23:00)');
   const [newShiftOpeningCash, setNewShiftOpeningCash] = useState('1500000');
   const [movementTypeInput, setMovementTypeInput] = useState(CASH_MOVEMENT_TYPE.CASH_EXPENSE);
@@ -233,61 +234,70 @@ export default function ManagementDashboardPage({ user, onLogout }) {
     loadAllData();
   }, [loadAllData]);
 
-  // Kết nối Socket.IO cho nhân viên / quản lý / bếp
+  // Rejoin protected staff rooms after every reconnect, and refresh changes from other roles.
   useEffect(() => {
     const socket = getSocket();
-    const token = localStorage.getItem('qr_staff_token');
-    if (token) {
-      socket.emit('auth:staff', token);
-    }
-
+    const authenticate = () => {
+      const token = localStorage.getItem('qr_staff_token');
+      if (token) socket.emit('auth:staff', token);
+    };
     const handleRefresh = () => loadAllData();
-    socket.on('order:new', (p) => {
-      notify(`Đơn gọi món mới từ Bàn ${p.tableCode}!`, 'success');
+    const handleConnect = () => {
+      authenticate();
       loadAllData();
-    });
-    socket.on('order:status_changed', handleRefresh);
-    socket.on('order:item_cancelled', handleRefresh);
-    socket.on('payment:cash_declared', (p) => {
+    };
+    const handleNewOrder = (payload) => {
+      notify(`Đơn gọi món mới từ Bàn ${payload.tableCode}!`, 'success');
+      loadAllData();
+    };
+    const handleCashDeclared = (payload) => {
       notify(
-        `Bàn ${p.tableCode} khai báo thanh toán tiền mặt: Khách đưa ${formatVnd(
-          p.declaration.declaredCashTenderedVnd
-        )} (Cần thối ${formatVnd(p.declaration.expectedChangeVnd)})!`,
+        `Bàn ${payload.tableCode} khai báo thanh toán tiền mặt: Khách đưa ${formatVnd(
+          payload.declaration.declaredCashTenderedVnd
+        )} (Cần thối ${formatVnd(payload.declaration.expectedChangeVnd)})!`,
         'warning'
       );
       loadAllData();
-    });
-    socket.on('payment:cash_confirmed', handleRefresh);
-    socket.on('payment:vietqr_generated', handleRefresh);
-    socket.on('payment:vietqr_customer_claimed', (p) => {
+    };
+    const handleTransferClaimed = (payload) => {
       notify(
-        `Bàn ${p.tableCode} báo đã chuyển khoản VietQR (${formatVnd(
-          p.expectedAmountVnd
+        `Bàn ${payload.tableCode} báo đã chuyển khoản VietQR (${formatVnd(
+          payload.expectedAmountVnd
         )}). Vui lòng kiểm tra biến động số dư ngân hàng!`,
         'warning'
       );
       loadAllData();
-    });
-    socket.on('payment:vietqr_verified', handleRefresh);
-    socket.on('shift:reconciled', handleRefresh);
-    socket.on('security:alert', (p) => {
-      notify(p.message, 'error');
+    };
+    const handleSecurityAlert = (payload) => {
+      notify(payload.message, 'error');
       loadAllData();
-    });
+    };
+    const refreshEvents = [
+      'order:status_changed', 'order:item_cancelled',
+      'table:session_opened', 'table:created', 'session:activated',
+      'menu:updated', 'menu:availability_changed',
+      'bill:unlocked', 'bill:discount_updated',
+      'payment:cash_confirmed', 'payment:cash_declaration_rejected',
+      'payment:vietqr_generated', 'payment:vietqr_verified', 'payment:vietqr_rejected',
+      'shift:opened', 'shift:reconciled', 'shift:closed',
+    ];
+    socket.on('connect', handleConnect);
+    socket.on('order:new', handleNewOrder);
+    socket.on('payment:cash_declared', handleCashDeclared);
+    socket.on('payment:vietqr_customer_claimed', handleTransferClaimed);
+    socket.on('security:alert', handleSecurityAlert);
+    for (const event of refreshEvents) socket.on(event, handleRefresh);
+    if (socket.connected) authenticate();
 
     return () => {
-      socket.off('order:new');
-      socket.off('order:status_changed', handleRefresh);
-      socket.off('order:item_cancelled', handleRefresh);
-      socket.off('payment:cash_declared');
-      socket.off('payment:cash_confirmed', handleRefresh);
-      socket.off('payment:vietqr_generated', handleRefresh);
-      socket.off('payment:vietqr_customer_claimed');
-      socket.off('payment:vietqr_verified', handleRefresh);
-      socket.off('shift:reconciled', handleRefresh);
-      socket.off('security:alert');
+      socket.off('connect', handleConnect);
+      socket.off('order:new', handleNewOrder);
+      socket.off('payment:cash_declared', handleCashDeclared);
+      socket.off('payment:vietqr_customer_claimed', handleTransferClaimed);
+      socket.off('security:alert', handleSecurityAlert);
+      for (const event of refreshEvents) socket.off(event, handleRefresh);
     };
-  }, [loadAllData]);
+  }, [loadAllData, notify]);
 
   // ============================================================================
   // HANDLERS
@@ -695,11 +705,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
   };
 
   const handleApproveShiftDiscrepancy = async (shiftId) => {
-    const note = window.prompt(
-      'Nhập nhận xét phê duyệt của Quản lý/Chủ quán để đóng ca có chênh lệch:',
-      'Đã kiểm tra biên bản giải trình của thu ngân và đồng ý khóa sổ ca'
-    );
-    if (!note) return;
+    const note = (shiftApprovalNotes[shiftId] || '').trim();
+    if (note.length < 5) {
+      notify('Nhập nhận xét phê duyệt ít nhất 5 ký tự trước khi khóa sổ ca.', 'error');
+      return;
+    }
     setBusy(true);
     try {
       await apiRequest(`/shifts/${shiftId}/approve-discrepancy`, {
@@ -707,6 +717,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         body: { managerApprovalNote: note },
       });
       notify('Đã phê duyệt và khóa sổ ca làm việc!', 'success');
+      setShiftApprovalNotes((current) => ({ ...current, [shiftId]: '' }));
       await loadAllData();
     } catch (err) {
       notify(err.message, 'error');
@@ -2326,12 +2337,21 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     </div>
 
                     {sh.status === SHIFT_STATUS.PENDING_MANAGER_APPROVAL && isManagerOrOwner && (
-                      <button
-                        onClick={() => handleApproveShiftDiscrepancy(sh.id)}
-                        className="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold"
-                      >
-                        Quản lý phê duyệt & Khóa sổ ca
-                      </button>
+                      <form className="w-full space-y-2 border-t border-slate-200 pt-3"
+                        onSubmit={(event) => { event.preventDefault(); handleApproveShiftDiscrepancy(sh.id); }}>
+                        <label htmlFor={`shift-approval-${sh.id}`} className="block font-semibold text-slate-700">
+                          Nhận xét phê duyệt — {sh.shiftCode}
+                        </label>
+                        <textarea id={`shift-approval-${sh.id}`} rows={2} required minLength={5}
+                          value={shiftApprovalNotes[sh.id] || ''}
+                          onChange={(event) => setShiftApprovalNotes((current) => ({ ...current, [sh.id]: event.target.value }))}
+                          placeholder="Ghi nhận kết quả kiểm tra và lý do đồng ý khóa sổ ca…"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                        <button type="submit" disabled={busy || (shiftApprovalNotes[sh.id] || '').trim().length < 5}
+                          className="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold">
+                          Quản lý phê duyệt & Khóa sổ ca
+                        </button>
+                      </form>
                     )}
                   </div>
                 ))}
