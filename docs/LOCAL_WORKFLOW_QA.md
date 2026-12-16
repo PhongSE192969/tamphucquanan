@@ -39,4 +39,4 @@ npm run build
 node --test tests/unit-finance.test.js tests/socket-session-access.test.js tests/workflow-regressions.test.js
 ```
 
-VietQR được kiểm tra trường hợp chưa cấu hình ngân hàng: báo rõ thiếu cấu hình, không tạo giao dịch chuyển khoản hay đánh dấu đã trả. Chưa kiểm thử nhận tiền ngân hàng thật, webhook hoặc hoàn tiền. Khoản thiếu 5.000đ là tình huống kiểm thử được ghi rõ trong biên bản, không phải thất thoát thực tế.
+VietQR được kiểm tra trường hợp chưa cấu hình ngân hàng: báo rõ thiếu cấu hình, không tạo giao dịch chuyển khoản hay đánh dấu đã trả. Chưa kiểm thử nhận tiền ngân hàng thật hoặc webhook. Sau lượt này đã [kiểm thử hoàn tiền mặt và kiểm tiền két](LOCAL_REFUND_QA.md). Khoản thiếu 5.000đ là tình huống kiểm thử được ghi rõ trong biên bản, không phải thất thoát thực tế.
