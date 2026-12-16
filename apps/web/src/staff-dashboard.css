@@ -253,6 +253,17 @@
   .staff-pagination { font-size: 10px; } .staff-page-buttons { width: 100%; justify-content: flex-end; }
   .staff-load-error { flex-wrap: wrap; } .staff-load-error > div { flex: 1; }
   .staff-toast { top: 76px; }
+  .staff-section .overflow-x-auto:has(> .staff-responsive-table) { border: 0; overflow: visible; }
+  .staff-section .staff-responsive-table { position: relative; display: block; min-width: 0; }
+  .staff-responsive-table thead { position: absolute; top: 0; left: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .staff-responsive-table tbody { display: grid; gap: 12px; }
+  .staff-responsive-table tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--staff-line); border-radius: 12px; background: #f8faf8; }
+  .staff-section .staff-responsive-table td { display: block; padding: 0; font-size: 12px; white-space: normal; }
+  .staff-responsive-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; color: var(--staff-muted); font-size: 11px; font-weight: 400; }
+  .staff-responsive-table .staff-cell-wide, .staff-responsive-table td[colspan] { grid-column: 1 / -1; }
+  .staff-section .staff-responsive-table .staff-cell-amount { border-top: 1px solid var(--staff-line); padding-top: 10px; font-size: 16px; text-align: left; }
+  .staff-section .staff-responsive-table .staff-audit-detail { min-width: 0; max-width: none; }
+  .staff-responsive-table .staff-audit-values > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .staff-page *, .staff-page *::before, .staff-page *::after, .staff-menu-dialog::backdrop { animation: none !important; transition: none !important; } }
 @media print {

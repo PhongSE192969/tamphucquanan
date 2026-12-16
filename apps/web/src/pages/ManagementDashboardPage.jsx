@@ -1064,8 +1064,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 Sổ thu chi
               </h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 uppercase">
+                <table className="staff-responsive-table w-full text-xs text-left" role="table" aria-label="Sổ thu chi">
+                  <thead className="bg-slate-50 text-slate-600 uppercase" role="rowgroup">
                     <tr>
                       <th className="p-2.5">STT</th>
                       <th className="p-2.5">Thời gian</th>
@@ -1079,21 +1079,21 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                     {dashboardData.recentLedgerEntries.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="p-4 text-center text-slate-500">
-                          Chưa có bút toán phát sinh trong sổ cái.
+                          Chưa có khoản thu chi nào.
                         </td>
                       </tr>
                     ) : (
                       ledgerPages.rows.map((entry) => (
-                        <tr key={entry.id} className="hover:bg-slate-50">
-                          <td className="p-2.5 font-mono font-bold">{(ledgerPages.page - 1) * ledgerPages.pageSize + ledgerPages.rows.indexOf(entry) + 1}</td>
-                          <td className="p-2.5 text-slate-500">
+                        <tr key={entry.id} className="hover:bg-slate-50" role="row">
+                          <td data-label="STT" role="cell" className="p-2.5 font-mono font-bold">{(ledgerPages.page - 1) * ledgerPages.pageSize + ledgerPages.rows.indexOf(entry) + 1}</td>
+                          <td data-label="Thời gian" role="cell" className="p-2.5 text-slate-500">
                             {displayDate(entry.occurredAt)}<span className="block">{displayTime(entry.occurredAt)}</span>
                           </td>
-                          <td className="p-2.5 font-semibold">{displayLabel(entry.accountBucket, 'Khoản thu chi')}</td>
-                          <td className="p-2.5">{displayLabel(entry.entryType, 'Thu chi khác')}</td>
-                          <td className="p-2.5 text-slate-700">{displayText(entry.descriptionVi)}</td>
+                          <td data-label="Khoản tiền" role="cell" className="p-2.5 font-semibold">{displayLabel(entry.accountBucket, 'Khoản thu chi')}</td>
+                          <td data-label="Nội dung" role="cell" className="p-2.5">{displayLabel(entry.entryType, 'Thu chi khác')}</td>
+                          <td data-label="Diễn giải" role="cell" className="staff-cell-wide p-2.5 text-slate-700">{displayText(entry.descriptionVi)}</td>
                           <td
-                            className={`p-2.5 text-right font-extrabold ${
+                            data-label="Số tiền" role="cell" className={`staff-cell-wide staff-cell-amount p-2.5 text-right font-extrabold ${
                               entry.amountSignedVnd < 0 ? 'text-red-600' : 'text-emerald-700'
                             }`}
                           >
@@ -2598,8 +2598,8 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                 Hoạt động gần đây ( {auditLogs.length} sự kiện gần nhất)
               </h3>
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 uppercase sticky top-0">
+                <table className="staff-responsive-table w-full text-xs text-left" role="table" aria-label="Hoạt động gần đây">
+                  <thead className="bg-slate-50 text-slate-600 uppercase sticky top-0" role="rowgroup">
                     <tr>
                       <th className="p-2.5">Thời gian</th>
                       <th className="p-2.5">Hoạt động</th>
@@ -2611,20 +2611,20 @@ export default function ManagementDashboardPage({ user, onLogout }) {
                   <tbody className="divide-y divide-slate-100">
                     {!auditPages.total && <tr><td colSpan={5}>{emptyList('Chưa có hoạt động phù hợp')}</td></tr>}
                     {auditPages.rows.map((log) => (
-                      <tr key={log.id} className="hover:bg-slate-50">
-                        <td className="p-2.5 text-slate-500 whitespace-nowrap">
-                          {new Date(log.occurredAt).toLocaleString('vi-VN')}
+                      <tr key={log.id} className="hover:bg-slate-50" role="row">
+                        <td data-label="Thời gian" role="cell" className="p-2.5 text-slate-500">
+                          {displayDate(log.occurredAt)}<span className="block">{displayTime(log.occurredAt)}</span>
                         </td>
-                        <td className="p-2.5 font-mono font-bold text-slate-900">
+                        <td data-label="Hoạt động" role="cell" className="p-2.5 font-bold text-slate-900">
                           {displayLabel(log.actionCode)}
                         </td>
-                        <td className="p-2.5">
+                        <td data-label="Đối tượng" role="cell" className="p-2.5">
                           {displayLabel(log.entityType, 'Nhà hàng')}
                         </td>
-                        <td className="p-2.5 font-semibold">
+                        <td data-label="Vai trò" role="cell" className="p-2.5 font-semibold">
                           {ROLE_LABELS_VI[log.actorRole] || 'Khách hoặc hệ thống'}
                         </td>
-                        <td className="p-2.5 text-slate-600 staff-audit-detail">
+                        <td data-label="Ghi chú" role="cell" className="staff-cell-wide p-2.5 text-slate-600 staff-audit-detail">
                           <p>{displayText(log.reasonVi) || 'Đã ghi nhận hoạt động.'}</p><dl className="staff-audit-values">{auditDetails(log).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
                         </td>
                       </tr>
