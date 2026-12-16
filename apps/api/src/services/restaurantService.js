@@ -780,9 +780,10 @@ export async function scanTableQrOrLoadSession({
       }
       if ([SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED].includes(requestedSession.status)) {
         throw new AppError(
-          `Phiên phục vụ ${requestedSession.sessionCode} đã kết thúc và đóng sổ. Quý khách vui lòng quét lại mã QR tại bàn nếu bắt đầu lượt dùng bữa mới.`,
+          'Lượt dùng bữa đã kết thúc. Quý khách có thể xem lại hóa đơn hoặc quét mã QR tại bàn để bắt đầu lượt mới.',
           410,
-          'SESSION_ALREADY_CLOSED'
+          'SESSION_ALREADY_CLOSED',
+          { receipt: buildCustomerSessionBundleInTx(tx, tx.tables.find((table) => table.id === requestedSession.tableId), requestedSession) }
         );
       }
       const sessionTable = tx.tables.find((t) => t.id === requestedSession.tableId);
@@ -943,6 +944,8 @@ export async function activateTableSessionByStaff({ tableSessionId, actorUser })
       throw new AppError('Phiên bàn này đã đóng.', 400);
     }
 
+    if (session.status !== SESSION_STATUS.PENDING_ACTIVATION) return session;
+
     const nowIso = new Date().toISOString();
     session.status = SESSION_STATUS.ACTIVE;
     session.activatedByUserId = actorUser.id;
@@ -997,25 +1000,7 @@ export async function submitCustomerOrder({
     throw new AppError('Thiếu mã chống trùng đơn (idempotencyKey).', 400, 'MISSING_IDEMPOTENCY_KEY');
   }
 
-  // Kiểm tra Idempotency trước khi chạy
-  const cached = dbStore.findIdempotency(idempotencyKey, `order:${tableSessionId}`);
-  if (cached) {
-    return {
-      ...JSON.parse(cached.responseJson),
-      idempotentReplay: true,
-    };
-  }
-
   return dbStore.withTransaction(async (tx) => {
-    // Double-check idempotency bên trong mutex lock
-    const cachedInside = dbStore.findIdempotency(idempotencyKey, `order:${tableSessionId}`);
-    if (cachedInside) {
-      return {
-        ...JSON.parse(cachedInside.responseJson),
-        idempotentReplay: true,
-      };
-    }
-
     const session = tx.tableSessions.find((s) => s.id === tableSessionId);
     if (!session) {
       throw new AppError('Không tìm thấy phiên phục vụ của bàn.', 404, 'SESSION_NOT_FOUND');
@@ -1026,6 +1011,15 @@ export async function submitCustomerOrder({
         403,
         'FORBIDDEN_SESSION_ACCESS'
       );
+    }
+    const cached = dbStore.findIdempotency(idempotencyKey, `order:${tableSessionId}`);
+    if (cached) {
+      const previous = JSON.parse(cached.responseJson);
+      const normalizeItems = (rows) => rows.map((item) => ({ menuItemId: item.menuItemId, quantity: Number(item.quantity), note: String(item.specialNoteVi || '').trim() }));
+      if (!Array.isArray(items) || JSON.stringify(normalizeItems(items)) !== JSON.stringify(normalizeItems(previous.order.items)) || String(noteVi || '').trim() !== String(previous.order.noteVi || '').trim()) {
+        throw new AppError('Nội dung gọi món đã thay đổi. Vui lòng gửi bằng yêu cầu mới.', 409, 'ORDER_REQUEST_CHANGED');
+      }
+      return { ...previous, idempotentReplay: true };
     }
     if ([SESSION_STATUS.CLOSED, SESSION_STATUS.CANCELLED, SESSION_STATUS.PAID].includes(session.status)) {
       throw new AppError(
@@ -1202,6 +1196,9 @@ export async function updateOrderStatus({ orderId, newStatus, actorUser, cancelR
     const session = tx.tableSessions.find((s) => s.id === order.tableSessionId);
     const bill = tx.bills.find((b) => b.tableSessionId === order.tableSessionId);
 
+    if (newStatus === ORDER_STATUS.CANCELLED && bill && [BILL_STATUS.PAID, BILL_STATUS.REFUNDED_PARTIAL, BILL_STATUS.REFUNDED_FULL].includes(bill.status)) {
+      throw new AppError('Hóa đơn đã thu tiền. Hãy dùng chức năng hoàn tiền thay vì hủy đơn.', 409, 'USE_REFUND_FOR_PAID_BILL');
+    }
     if (newStatus === ORDER_STATUS.CANCELLED) {
       // Nếu hóa đơn đã thanh toán hoặc đã khóa thanh toán, chỉ Manager/Owner mới được hủy kèm lý do
       if (
@@ -1307,7 +1304,7 @@ export async function cancelSingleOrderItem({
     const order = tx.orders.find((o) => o.id === item.orderId);
     const bill = tx.bills.find((b) => b.tableSessionId === order.tableSessionId);
 
-    if (bill && bill.status === BILL_STATUS.PAID) {
+    if (bill && [BILL_STATUS.PAID, BILL_STATUS.REFUNDED_PARTIAL, BILL_STATUS.REFUNDED_FULL].includes(bill.status)) {
       throw new AppError(
         'Hóa đơn đã thanh toán xong. Vui lòng sử dụng chức năng Hoàn tiền (Refund) thay vì hủy món trực tiếp.',
         409,
@@ -1439,7 +1436,7 @@ export async function unlockBillForAddOnOrder({ tableSessionId, customerAccessTo
 
     const bill = tx.bills.find((b) => b.tableSessionId === session.id);
     if (!bill) throw new AppError('Không tìm thấy hóa đơn.', 404);
-    if (bill.status === BILL_STATUS.PAID) {
+    if ([BILL_STATUS.PAID, BILL_STATUS.REFUNDED_PARTIAL, BILL_STATUS.REFUNDED_FULL].includes(bill.status)) {
       throw new AppError('Hóa đơn đã thanh toán hoàn tất, không thể mở khóa.', 409);
     }
 
@@ -1490,16 +1487,20 @@ export async function createCustomerCashDeclaration({
   idempotencyKey,
 }) {
   const idemKey = idempotencyKey || `decl-${tableSessionId}-${declaredCashAmountVnd}`;
-  const cached = dbStore.findIdempotency(idemKey, 'cash_declaration');
-  if (cached) {
-    return { ...JSON.parse(cached.responseJson), idempotentReplay: true };
-  }
-
   return dbStore.withTransaction(async (tx) => {
     const session = tx.tableSessions.find((s) => s.id === tableSessionId);
     if (!session) throw new AppError('Không tìm thấy phiên bàn.', 404);
     if (session.customerAccessToken !== customerAccessToken) {
       throw new AppError('Mã phiên khách hàng không hợp lệ.', 403);
+    }
+    const scope = `cash_declaration:${tableSessionId}`;
+    const cached = dbStore.findIdempotency(idemKey, scope) || dbStore.findIdempotency(idemKey, 'cash_declaration');
+    if (cached) {
+      const previous = JSON.parse(cached.responseJson);
+      if (previous.declaration.tableSessionId !== tableSessionId || previous.declaration.declaredCashTenderedVnd !== Number(declaredCashAmountVnd) || previous.declaration.customerHandoverConfirmed !== Boolean(customerHandoverConfirmed)) {
+        throw new AppError('Số tiền khai báo đã thay đổi. Vui lòng gửi bằng yêu cầu mới.', 409, 'CASH_DECLARATION_REQUEST_CHANGED');
+      }
+      return { ...previous, idempotentReplay: true };
     }
     if ([SESSION_STATUS.CLOSED, SESSION_STATUS.PAID].includes(session.status)) {
       throw new AppError('Phiên bàn này đã hoàn tất thanh toán.', 409);
@@ -1515,7 +1516,7 @@ export async function createCustomerCashDeclaration({
 
     const calc = calculateCustomerCashDeclaration(
       bill.balanceDueVnd,
-      Math.trunc(Number(declaredCashAmountVnd))
+      Number(declaredCashAmountVnd)
     );
 
     // Hủy các khai báo cũ chưa xác nhận (nếu khách sửa lại số tiền trước khi nhân viên thu)
@@ -1576,7 +1577,7 @@ export async function createCustomerCashDeclaration({
       )}. Đang chờ nhân viên nhận tiền và xác nhận.`,
     };
 
-    dbStore.saveIdempotency(tx, idemKey, 'cash_declaration', 201, responsePayload);
+    dbStore.saveIdempotency(tx, idemKey, scope, 201, responsePayload);
 
     socketHub.emitEvent(
       'payment:cash_declared',
@@ -1611,15 +1612,15 @@ export async function confirmStaffCashCollection({
   actorUser,
 }) {
   const idemKey = idempotencyKey || `staff-cash-conf-${billId}`;
-  const cached = dbStore.findIdempotency(idemKey, 'staff_cash_confirmation');
-  if (cached) {
-    return { ...JSON.parse(cached.responseJson), idempotentReplay: true };
-  }
-
   return dbStore.withTransaction(async (tx) => {
     const cachedInside = dbStore.findIdempotency(idemKey, 'staff_cash_confirmation');
     if (cachedInside) {
-      return { ...JSON.parse(cachedInside.responseJson), idempotentReplay: true };
+      const previous = JSON.parse(cachedInside.responseJson);
+      const confirmation = previous.confirmation;
+      if (previous.bill.id !== billId || confirmation.actualCashReceivedVnd !== Number(actualCashReceivedVnd) || confirmation.actualChangeReturnedVnd !== Number(actualChangeReturnedVnd) || (declarationId && confirmation.declarationId !== declarationId)) {
+        throw new AppError('Thông tin thu tiền đã thay đổi. Hãy kiểm tra hóa đơn trước khi gửi lại.', 409, 'CASH_CONFIRMATION_REQUEST_CHANGED');
+      }
+      return { ...previous, idempotentReplay: true };
     }
 
     const activeShift = getActiveOpenShiftInTx(tx);
@@ -1652,14 +1653,17 @@ export async function confirmStaffCashCollection({
             )
         );
 
+    if (declarationId && (!declaration || ![CASH_DECLARATION_STATUS.DECLARED, CASH_DECLARATION_STATUS.HANDOVER_CLAIMED].includes(declaration.status) || declaration.billAmountSnapshotVnd !== bill.balanceDueVnd)) {
+      throw new AppError('Khách đã thay đổi yêu cầu thanh toán hoặc hóa đơn đã đổi. Vui lòng tải lại trước khi thu tiền.', 409, 'CASH_DECLARATION_STALE');
+    }
     const amountDue = bill.balanceDueVnd;
     let calc;
     try {
       calc = calculateStaffCashConfirmation({
         billAmountDueVnd: amountDue,
         customerDeclaredCashVnd: declaration ? declaration.declaredCashTenderedVnd : null,
-        actualCashReceivedVnd: Math.trunc(Number(actualCashReceivedVnd)),
-        actualChangeReturnedVnd: Math.trunc(Number(actualChangeReturnedVnd)),
+        actualCashReceivedVnd: Number(actualCashReceivedVnd),
+        actualChangeReturnedVnd: Number(actualChangeReturnedVnd),
       });
     } catch (calcErr) {
       throw new AppError(calcErr.message, 400, 'INVALID_CASH_COLLECTION_MATH');
@@ -2336,12 +2340,12 @@ export async function applyBillDiscount({ billId, discountVnd, discountReason, a
   return dbStore.withTransaction(async (tx) => {
     const bill = tx.bills.find((b) => b.id === billId);
     if (!bill) throw new AppError('Không tìm thấy hóa đơn.', 404);
-    if (bill.status === BILL_STATUS.PAID) {
+    if ([BILL_STATUS.PAID, BILL_STATUS.REFUNDED_PARTIAL, BILL_STATUS.REFUNDED_FULL].includes(bill.status)) {
       throw new AppError('Hóa đơn đã thanh toán xong, không thể áp dụng giảm giá trực tiếp.', 409);
     }
 
-    const cleanDiscount = Math.trunc(Number(discountVnd));
-    assertNonNegativeVnd(cleanDiscount, 'Số tiền giảm giá');
+    const cleanDiscount = Number(discountVnd);
+    if (!Number.isSafeInteger(cleanDiscount) || cleanDiscount < 0) throw new AppError('Số tiền giảm giá phải là số nguyên không âm.', 400, 'INVALID_DISCOUNT');
     if (cleanDiscount > bill.subtotalVnd) {
       throw new AppError('Số tiền giảm giá không được vượt quá tổng tiền món ăn.', 400);
     }
