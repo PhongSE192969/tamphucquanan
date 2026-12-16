@@ -67,3 +67,5 @@ node --test tests/unit-finance.test.js tests/socket-session-access.test.js
 ```
 
 Không chạy toàn bộ `npm test` trên database đang sử dụng: integration suite hiện có bước dọn dữ liệu giao dịch. Cần một database kiểm thử riêng cho suite đó.
+
+Kiểm tra đồng thời, mất kết nối khi thu/hoàn tiền và giao ca trên database local thật: xem [kết quả và cách chạy](LOCAL_RESILIENCE_QA.md). Lệnh `npm run local:test-resilience` tạo thêm giao dịch kiểm thử và giữ lại lịch sử; không chạy nếu đang có ca làm việc mở.
