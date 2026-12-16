@@ -71,3 +71,5 @@ Không chạy toàn bộ `npm test` trên database đang sử dụng: integratio
 Kiểm tra đồng thời, mất kết nối khi thu/hoàn tiền và giao ca trên database local thật: xem [kết quả và cách chạy](LOCAL_RESILIENCE_QA.md). Lệnh `npm run local:test-resilience` tạo thêm giao dịch kiểm thử và giữ lại lịch sử; không chạy nếu đang có ca làm việc mở.
 
 Kiểm tra ba tiến trình API cùng thu/hoàn tiền và chốt ca: `npm run local:test-multiprocess`. Xem [biên bản nhiều tiến trình](LOCAL_MULTIPROCESS_QA.md) về khóa PostgreSQL, rollback khi dừng API và phạm vi đã kiểm tra. Lệnh này cũng tạo thêm và giữ lại dữ liệu kiểm thử.
+
+Kiểm tra khách/bếp/thu ngân/quản lý tự cập nhật giữa bốn API: `npm run local:test-realtime`. Xem [cấu hình và kết quả Socket.IO](LOCAL_REALTIME_QA.md). Kênh LISTEN dùng `REALTIME_DATABASE_URL` hoặc `DIRECT_URL`, cần cùng database và giữ phiên; mặc định mỗi API dùng tối đa 5 connection Prisma và một listener riêng.

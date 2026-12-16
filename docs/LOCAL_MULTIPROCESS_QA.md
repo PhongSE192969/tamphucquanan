@@ -90,5 +90,5 @@ Không chạy toàn bộ `npm test` trên database này vì integration suite c�
 
 - Tất cả API ghi vào cùng database phải dùng bản sửa này. Advisory lock là cơ chế phối hợp của ứng dụng; tiến trình cũ hoặc công cụ SQL ghi trực tiếp không tự tuân theo khóa.
 - Khóa chung tuần tự hóa thao tác ghi, phù hợp với repository hiện tại vốn nạp toàn bộ trạng thái. Chưa đo tải lớn hoặc tối ưu thành khóa theo từng hóa đơn/ca.
-- Các request đọc trả dữ liệu mới từ PostgreSQL. Socket.IO hiện phát sự kiện trong từng API, chưa có cơ chế chuyển sự kiện giữa các tiến trình. Client nối API khác cần làm mới hoặc kết nối lại để nhận dữ liệu mới; chưa xác nhận mô hình cân bằng tải không giữ phiên.
+- Giới hạn Socket.IO của lượt thử này đã được xử lý ở bản sửa tiếp theo: xem [đồng bộ trực tiếp giữa các API](LOCAL_REALTIME_QA.md). Khách và nhân viên tự nhận tín hiệu và đồng bộ dữ liệu qua PostgreSQL, không cần bấm làm mới. Chưa dựng load balancer thật.
 - Không chuyển tiền ngân hàng thật, không thử mất điện/hỏng ổ PostgreSQL. Dừng tiến trình API trong kiểm tra không làm dừng database hoặc API chính.
