@@ -44,7 +44,7 @@ Lượt hoàn tất sau cùng: `%LOCALAPPDATA%\TamPhuc\qa\realtime-196a45f4.json
 | Két theo sổ và thực đếm cuối ca | **571.000đ** |
 | Chênh lệch | **0đ** |
 
-Đã kiểm tra trực quan bằng bốn trang web khác cổng: đơn tự xuất hiện ở bếp/khách, tiến độ phục vụ tự đổi, thu ngân tự thấy 60.000đ cần thu, khách tự chuyển sang biên lai, quản lý tự thấy két từ 500.000đ lên 560.000đ rồi còn 540.000đ sau hoàn. Khi rà màn khách, phát hiện thêm nhánh thiếu đăng ký hóa đơn sau thanh toán; đã sửa và kiểm tra bằng Socket.IO thật cùng test hồi quy. Chưa xem lại trực quan màn khách sau bản sửa cuối vì công cụ trình duyệt không còn truy cập được ở bước đó; không tính phần này là đã xác nhận bằng hình ảnh.
+Đã kiểm tra trực quan bằng bốn trang web khác cổng: đơn tự xuất hiện ở bếp/khách, tiến độ phục vụ tự đổi, thu ngân tự thấy 60.000đ cần thu, khách tự chuyển sang biên lai, quản lý tự thấy két từ 500.000đ lên 560.000đ rồi còn 540.000đ sau hoàn. Lượt này chưa xác nhận trực quan màn khách sau sửa. Sau đó đã [kiểm tra lại bằng Chrome thật](LOCAL_VISUAL_REALTIME_QA.md), phát hiện và sửa lỗi cache HTTP 410; màn khách đã tự hiển thị hoàn 20.000đ, còn lại 40.000đ mà không tải lại trang.
 
 Các lần thử bị ngắt được giữ nguyên dữ liệu. Một lần bộ kiểm thử kỳ vọng HTTP 200 ở API thu/chi vốn trả 201; khoản thu đã ghi được kiểm tra, ca chốt khớp 571.000đ, sau đó sửa kỳ vọng và chạy lại trọn bộ. Các ca thử trước bản sửa sổ tiền có phiếu nạp 1.000đ nhưng thiếu bút toán tương ứng; giữ nguyên lịch sử ca đã khóa, không tự chèn lại bút toán vào ca cũ. Lượt cuối kiểm tra đầy đủ cả khoản nạp trong sổ tiền. Không hoàn tác/xóa giao dịch để che lỗi kiểm thử.
 
