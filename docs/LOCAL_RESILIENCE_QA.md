@@ -86,4 +86,4 @@ Không dùng toàn bộ `npm test` trên database đang làm việc: integration
 
 ## Phạm vi còn lại
 
-Chưa kiểm tra chuyển tiền ngân hàng thành công, webhook từ ngân hàng thật, giao dịch thiếu/thừa tiền qua ngân hàng vì local chưa cấu hình tài khoản và webhook. Không có tiền thật được chuyển. Các kiểm tra đồng thời áp dụng cho **một tiến trình API local**; chưa xác nhận khi chạy nhiều tiến trình hoặc nhiều máy chủ. Proxy kiểm tra lỗi đường truyền trước/sau commit, không kiểm tra mất điện PostgreSQL hay khôi phục sau hỏng ổ đĩa.
+Chưa kiểm tra chuyển tiền ngân hàng thành công, webhook từ ngân hàng thật, giao dịch thiếu/thừa tiền qua ngân hàng vì local chưa cấu hình tài khoản và webhook. Không có tiền thật được chuyển. Các kiểm tra đồng thời trong biên bản này áp dụng cho **một tiến trình API local**. Đã có lượt [kiểm tra ba tiến trình riêng](LOCAL_MULTIPROCESS_QA.md) và bản sửa khóa PostgreSQL sau đó. Proxy kiểm tra lỗi đường truyền trước/sau commit, không kiểm tra mất điện PostgreSQL hay khôi phục sau hỏng ổ đĩa.
