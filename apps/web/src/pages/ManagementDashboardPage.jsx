@@ -248,14 +248,23 @@ export default function ManagementDashboardPage({ user, onLogout }) {
       const token = localStorage.getItem('qr_staff_token');
       if (token) socket.emit('auth:staff', token);
     };
-    const handleRefresh = () => loadAllData();
+    let refreshTimer;
+    // A burst of payments/orders should refresh the dashboard once, rather than
+    // launch nine HTTP requests for every individual event.
+    const handleRefresh = () => {
+      if (refreshTimer) return;
+      refreshTimer = setTimeout(() => {
+        refreshTimer = null;
+        loadAllData();
+      }, 300);
+    };
     const handleConnect = () => {
       authenticate();
-      loadAllData();
+      handleRefresh();
     };
     const handleNewOrder = (payload) => {
       notify(`Đơn gọi món mới từ Bàn ${payload.tableCode}!`, 'success');
-      loadAllData();
+      handleRefresh();
     };
     const handleCashDeclared = (payload) => {
       notify(
@@ -264,7 +273,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         )} (Cần thối ${formatVnd(payload.declaration.expectedChangeVnd)})!`,
         'warning'
       );
-      loadAllData();
+      handleRefresh();
     };
     const handleTransferClaimed = (payload) => {
       notify(
@@ -273,11 +282,11 @@ export default function ManagementDashboardPage({ user, onLogout }) {
         )}). Vui lòng kiểm tra biến động số dư ngân hàng!`,
         'warning'
       );
-      loadAllData();
+      handleRefresh();
     };
     const handleSecurityAlert = (payload) => {
       notify(payload.message, 'error');
-      loadAllData();
+      handleRefresh();
     };
     const refreshEvents = [
       'order:status_changed', 'order:item_cancelled',
@@ -297,6 +306,7 @@ export default function ManagementDashboardPage({ user, onLogout }) {
     if (socket.connected) authenticate();
 
     return () => {
+      clearTimeout(refreshTimer);
       socket.off('connect', handleConnect);
       socket.off('order:new', handleNewOrder);
       socket.off('payment:cash_declared', handleCashDeclared);
