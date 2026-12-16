@@ -8,6 +8,7 @@
 import { Router } from 'express';
 import { ROLES } from '@qr-restaurant/shared';
 import { dbStore } from '../db/repository.js';
+import { socketHub } from '../realtime/socketHub.js';
 import { env } from '../config/env.js';
 import { testSupabaseConnection } from '../config/supabase.js';
 import { authenticateStaff, requireRoles, AppError } from '../middleware/auth.js';
@@ -76,6 +77,7 @@ apiRouter.get('/health', (_req, res) => {
       osPlatform: process.platform,
       supabaseConfigured: env.IS_SUPABASE_CREDENTIALS_CONFIGURED,
       supabaseConnected: dbStore.supabaseConnected,
+      realtimeConnected: socketHub.relay?.connected || false,
       supabaseStatusMessage: dbStore.supabaseConnectionError || 'Đã kết nối Supabase PostgreSQL',
       autoBankWebhookEnabled: env.AUTO_BANK_WEBHOOK_ENABLED,
     },

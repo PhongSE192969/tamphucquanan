@@ -20,6 +20,8 @@ export const env = Object.freeze({
     process.env.PUBLIC_RESTAURANT_BASE_URL || `http://localhost:${process.env.PORT || 3000}`,
   DATABASE_URL: rawDbUrl,
   DIRECT_URL: process.env.DIRECT_URL || rawDbUrl,
+  REALTIME_DATABASE_URL: process.env.REALTIME_DATABASE_URL || process.env.DIRECT_URL || rawDbUrl,
+  DB_CONNECTION_LIMIT: Number(process.env.DB_CONNECTION_LIMIT || 5),
   DB_PROVIDER_MODE: 'prisma',
   IS_SUPABASE_CREDENTIALS_CONFIGURED: isRealSupabaseConfigured,
   JWT_SECRET:

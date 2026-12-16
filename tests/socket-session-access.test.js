@@ -6,11 +6,14 @@ import { io as createClient } from 'socket.io-client';
 import { socketHub } from '../apps/api/src/realtime/socketHub.js';
 import { dbStore } from '../apps/api/src/db/repository.js';
 import { SESSION_STATUS } from '@qr-restaurant/shared';
+import { signStaffToken } from '../apps/api/src/middleware/auth.js';
 
 // This suite uses isolated in-memory fixtures and never opens a database connection.
 test('Customer realtime room authorization', { timeout: 15000 }, async (t) => {
   t.mock.method(dbStore, 'withReadSnapshot', async (run) => run());
   const previousSessions = dbStore.state.tableSessions;
+  const previousUsers = dbStore.state.users;
+  dbStore.state.users = [{ id: 'socket-staff', username: 'socket-manager', fullName: 'Quản lý', roleCode: 'MANAGER', isActive: true }];
   const activeSession = { id: 'socket-test-active', customerAccessToken: 'socket-test-valid-token', status: SESSION_STATUS.ACTIVE };
   dbStore.state.tableSessions = [
     activeSession,
@@ -25,6 +28,7 @@ test('Customer realtime room authorization', { timeout: 15000 }, async (t) => {
     for (const client of clients) client.disconnect();
     await new Promise((resolve) => socketServer.close(resolve));
     dbStore.state.tableSessions = previousSessions;
+    dbStore.state.users = previousUsers;
     socketHub.io = null;
   });
   const listening = once(server, 'listening');
@@ -102,5 +106,44 @@ test('Customer realtime room authorization', { timeout: 15000 }, async (t) => {
     socketHub.emitEvent('payment:cash_confirmed', { billStatus: 'PAID' }, [`session:${activeSession.id}`]);
     assert.equal((await received).billStatus, 'PAID');
     await denied({ tableSessionId: activeSession.id, customerAccessToken: activeSession.customerAccessToken });
+  });
+
+  await t.test('joining after payment grants only the authenticated receipt room', async () => {
+    const client = await connect(), joined = event(client, 'joined:receipt');
+    client.emit('join:table-session', { tableSessionId: activeSession.id, customerAccessToken: activeSession.customerAccessToken });
+    assert.equal((await joined).tableSessionId, activeSession.id);
+    assert.equal(socketServer.sockets.adapter.rooms.get(`session:${activeSession.id}`)?.has(client.id) || false, false);
+    assert.equal(socketServer.sockets.adapter.rooms.get(`receipt:${activeSession.id}`)?.has(client.id), true);
+    const received = event(client, 'payment:refunded');
+    socketHub.emitEvent('payment:refunded', { refundedAmountVnd: 1000 }, [`receipt:${activeSession.id}`]);
+    assert.equal((await received).refundedAmountVnd, 1000);
+    const rejected = event(client, 'join:receipt:error');
+    client.emit('join:receipt', { tableSessionId: activeSession.id, customerAccessToken: 'wrong' }); await rejected;
+  });
+
+  await t.test('staff rooms use the live role and are revoked when reauthentication fails', async () => {
+    const client = await connect(), user = dbStore.state.users[0];
+    const token = signStaffToken({ ...user, roleCode: 'OWNER' });
+    const authenticated = event(client, 'auth:staff:ok'); client.emit('auth:staff', token);
+    assert.equal((await authenticated).roleCode, 'MANAGER');
+    assert.equal(socketServer.sockets.adapter.rooms.get('role:OWNER')?.has(client.id) || false, false);
+    user.isActive = false;
+    const rejected = event(client, 'auth:staff:error'); client.emit('auth:staff', token); await rejected;
+    assert.equal(socketServer.sockets.adapter.rooms.get('staff:all')?.has(client.id) || false, false);
+    assert.equal(socketServer.sockets.adapter.rooms.get('role:MANAGER')?.has(client.id) || false, false);
+  });
+
+  await t.test('an earlier authentication cannot rejoin staff rooms after a newer attempt fails', async (t) => {
+    const client = await connect(), user = dbStore.state.users[0]; user.isActive = true;
+    let release, ready, finished;
+    const gate = new Promise((resolve) => { release = resolve; });
+    const pending = new Promise((resolve) => { ready = resolve; });
+    const done = new Promise((resolve) => { finished = resolve; });
+    t.mock.method(dbStore, 'withReadSnapshot', async (run) => { ready(); await gate; run(); finished(); });
+    client.emit('auth:staff', signStaffToken(user)); await pending;
+    const rejected = event(client, 'auth:staff:error'); client.emit('auth:staff', 'invalid'); await rejected;
+    release(); await done;
+    assert.equal(socketServer.sockets.adapter.rooms.get('staff:all')?.has(client.id) || false, false);
+    assert.equal(socketServer.sockets.adapter.rooms.get('role:MANAGER')?.has(client.id) || false, false);
   });
 });

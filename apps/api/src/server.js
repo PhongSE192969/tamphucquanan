@@ -14,6 +14,20 @@ async function bootstrap() {
   const httpServer = http.createServer(app);
 
   socketHub.init(httpServer);
+  await socketHub.startRelay();
+
+  let closing = false;
+  const shutdown = async () => {
+    if (closing) return;
+    closing = true;
+    const deadline = setTimeout(() => process.exit(1), 10000);
+    deadline.unref();
+    await socketHub.close();
+    await dbStore.prismaClient?.$disconnect();
+    clearTimeout(deadline);
+  };
+  process.once('SIGTERM', shutdown);
+  process.once('SIGINT', shutdown);
 
   httpServer.listen(env.PORT, env.HOST, () => {
     console.log('====================================================================');

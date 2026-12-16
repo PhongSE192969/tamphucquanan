@@ -694,14 +694,18 @@ class TransactionalStore {
     try {
       let committedState;
       const afterCommit = [];
+      const notifications = [];
       const result = await this.prismaClient.$transaction(async (client) => {
         // Fixed application namespace, shared by every API connected to this DB.
         await client.$executeRaw`SELECT pg_advisory_xact_lock(1413565776, 1)`;
         const state = await this.loadStateFromSupabase(client, { publish: false });
         const before = structuredClone(state);
-        return this.context.run({ state, afterCommit }, async () => {
+        return this.context.run({ state, afterCommit, notifications }, async () => {
           const value = await fn(state);
           await this.persistDiffToSupabase(before, state, client);
+          for (const { channel, payload } of notifications) {
+            await client.$executeRaw`SELECT pg_notify(${channel}, ${payload})`;
+          }
           committedState = state;
           return value;
         });
@@ -730,6 +734,13 @@ class TransactionalStore {
     const pending = this.context.getStore()?.afterCommit;
     if (pending) pending.push(notify);
     else notify();
+  }
+
+  queueNotification(channel, payload) {
+    const notifications = this.context.getStore()?.notifications;
+    if (!notifications) return false;
+    notifications.push({ channel, payload });
+    return true;
   }
 
   findIdempotency(key, scope) {

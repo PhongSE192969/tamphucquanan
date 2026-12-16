@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { dbStore } from '../apps/api/src/db/repository.js';
 
 // Isolated repository instances, mocked SQL transport; no Prisma initialization.
-function fixture(t, { commitError = false, lockError = false } = {}) {
+function fixture(t, { commitError = false, lockError = false, notifyError = false } = {}) {
   const store = new dbStore.constructor();
   const committed = structuredClone(store.state);
   committed.bills = [{ id: 'bill', paidAmountVnd: 0 }];
@@ -11,6 +11,11 @@ function fixture(t, { commitError = false, lockError = false } = {}) {
   const trace = [], options = [];
   const client = {
     $executeRaw: async (strings) => {
+      if (strings.join('').includes('pg_notify')) {
+        trace.push('notify-sql');
+        if (notifyError) throw new Error('notification commit failed');
+        return;
+      }
       trace.push('lock'); assert.match(strings.join(''), /pg_advisory_xact_lock/);
       if (lockError) throw new Error('lock timeout');
     },
@@ -48,6 +53,28 @@ test('writer locks then loads fresh state, persists on the same connection and n
   assert.equal(options[0].isolationLevel, 'ReadCommitted');
   assert.equal(result.paidAmountVnd, 30000);
   assert.equal(store.state.bills[0].paidAmountVnd, 30000);
+});
+
+test('cross-process invalidations use the payment transaction before commit', async (t) => {
+  const { store, trace } = fixture(t);
+  assert.equal(store.queueNotification('test', '{}'), false);
+  await store.withTransaction(async (state) => {
+    state.bills[0].paidAmountVnd = 30000;
+    assert.equal(store.queueNotification('test', '{"change":"payment:cash_confirmed"}'), true);
+    store.afterCommit(() => trace.push('local-notify'));
+  });
+  assert.deepEqual(trace, ['lock', 'load', 'write', 'notify-sql', 'commit', 'local-notify']);
+});
+
+test('a notification SQL failure rolls back the payment and emits no local success', async (t) => {
+  const { store, trace } = fixture(t, { notifyError: true });
+  await assert.rejects(store.withTransaction(async (state) => {
+    state.bills[0].paidAmountVnd = 30000;
+    store.queueNotification('test', '{}');
+    store.afterCommit(() => assert.fail('Rolled back payment was announced'));
+  }), /notification commit failed/);
+  assert.equal(store.state.bills[0].paidAmountVnd, 0);
+  assert.deepEqual(trace, ['lock', 'load', 'write', 'notify-sql']);
 });
 
 test('business failure discards working state and notifications and releases the local mutex', async (t) => {

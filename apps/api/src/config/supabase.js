@@ -47,10 +47,15 @@ export function getSupabasePrismaClient(customDatabaseUrl = null) {
   }
 
   if (!prismaInstance || customDatabaseUrl) {
+    const connectionUrl = new URL(targetUrl);
+    if (!connectionUrl.searchParams.has('connection_limit')) {
+      if (!Number.isSafeInteger(env.DB_CONNECTION_LIMIT) || env.DB_CONNECTION_LIMIT < 1) throw new Error('DB_CONNECTION_LIMIT phải là số nguyên dương.');
+      connectionUrl.searchParams.set('connection_limit', String(env.DB_CONNECTION_LIMIT));
+    }
     prismaInstance = new PrismaClient({
       datasources: {
         db: {
-          url: targetUrl,
+          url: connectionUrl.toString(),
         },
       },
       log: ['error', 'warn'],

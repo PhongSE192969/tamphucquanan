@@ -2582,7 +2582,7 @@ export async function issuePostPaymentRefund({
 
     const result = { adjustment, bill, shiftExpectedCashVnd: activeShift.expectedClosingCashVnd };
     if (idempotencyKey) dbStore.saveIdempotency(tx, idempotencyKey, scope, 200, result);
-    socketHub.emitEvent('payment:refunded', { billId: bill.id, shiftId: activeShift.id });
+    socketHub.emitEvent('payment:refunded', { billId: bill.id, shiftId: activeShift.id }, ['staff:all', `session:${bill.tableSessionId}`, `receipt:${bill.tableSessionId}`]);
     return result;
   });
 }
@@ -2768,6 +2768,16 @@ export async function recordShiftCashDrawerMovement({
     };
     tx.cashMovements.unshift(movement);
 
+    dbStore.appendLedgerEntry(tx, {
+      shiftId: shift.id,
+      entryType: movementType,
+      accountBucket: 'CASH_DRAWER',
+      amountSignedVnd: signedAmount,
+      descriptionVi: movement.reasonVi,
+      actorUserId: actorUser.id,
+      isTestRecord: shift.isTestRecord,
+    });
+
     dbStore.appendAuditLog(tx, {
       actionCode: 'CASH_DRAWER_MOVEMENT_RECORDED',
       entityType: 'CASH_DRAWER_MOVEMENT',
@@ -2783,6 +2793,7 @@ export async function recordShiftCashDrawerMovement({
       reasonVi: movement.reasonVi,
     });
 
+    socketHub.emitEvent('shift:cash_movement_recorded', { shiftId: shift.id });
     return { movement, shift };
   });
 }
