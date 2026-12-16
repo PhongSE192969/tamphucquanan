@@ -45,7 +45,7 @@ git diff --check
 
 Build và 14 test đạt. Không chạy integration suite có bước dọn dữ liệu trên database đang sử dụng.
 
-Database lúc kiểm tra chưa có đơn và hóa đơn. Đã kiểm tra trạng thái trống của bếp/thanh toán; chưa xác minh toàn bộ giao diện của đơn nhiều món, ca đang mở hoặc quy trình thu/hoàn tiền qua trình duyệt với giao dịch phát sinh. Các phép tính và payload tài chính giữ nguyên. Cần một phiên thử nghiệp vụ có giao dịch được phép trước khi kết luận toàn bộ quy trình thanh toán đạt.
+Lượt kiểm tra responsive ban đầu dùng database chưa có đơn/hóa đơn. Sau đó đã thực hiện hai lượt khách → bếp → thu ngân → đối soát trên database local thật, gồm ca khớp quỹ và ca chờ quản lý duyệt chênh lệch. Xem [biên bản kiểm thử và các lỗi đã sửa](LOCAL_WORKFLOW_QA.md). Chưa kiểm thử chuyển khoản ngân hàng thật hoặc hoàn tiền.
 
 Các file chính: `apps/web/src/components/StaffWorkspace.jsx`, `apps/web/src/components/Pagination.jsx`, `apps/web/src/staff-dashboard.css`, `apps/web/src/pages/ManagementDashboardPage.jsx`.
 
