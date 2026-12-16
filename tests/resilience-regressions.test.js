@@ -84,3 +84,16 @@ test('a closed receipt is returned only to its customer without reopening the se
   await assert.rejects(scanTableQrOrLoadSession({ existingSessionId: 'session', existingAccessToken: 'private-session-token' }), (error) => error.statusCode === 410 && error.details.receipt.bill.status === 'PAID');
   assert.equal(state.tableSessions[0].status, 'CLOSED');
 });
+
+test('private receipt and authorization responses cannot be cached after payment or refund', async (t) => {
+  const { state, app } = fixture(t);
+  state.tableSessions[0].status = 'CLOSED'; state.bills[0].status = 'PAID'; state.bills[0].paidAmountVnd = 60000;
+  const receipt = () => request(app).get('/api/v1/customer/table-session/session').set('x-customer-session-token', 'private-session-token');
+  const paid = await receipt().expect(410).expect('Cache-Control', 'no-store');
+  assert.equal(paid.body.error.details.receipt.bill.status, 'PAID');
+  state.bills[0].status = 'REFUNDED_PARTIAL'; state.bills[0].refundedAmountVnd = 20000;
+  const refunded = await receipt().expect(410).expect('Cache-Control', 'no-store');
+  assert.equal(refunded.body.error.details.receipt.bill.refundedAmountVnd, 20000);
+  await request(app).get('/api/v1/customer/table-session/session').set('x-customer-session-token', 'wrong').expect(403).expect('Cache-Control', 'no-store');
+  await request(app).get('/api/v1/auth/me').expect(401).expect('Cache-Control', 'no-store');
+});

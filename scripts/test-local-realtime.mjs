@@ -50,7 +50,7 @@ async function request(index, endpoint, { token, customer, body, method, expecte
   });
   const payload = await response.json();
   assert.ok(expected.includes(response.status), `API ${index + 1} ${endpoint.split('?')[0]} HTTP ${response.status} ${payload.error?.code || ''}`);
-  return { status: response.status, data: payload.data, error: payload.error };
+  return { status: response.status, data: payload.data, error: payload.error, cacheControl: response.headers.get('cache-control') };
 }
 async function check(name, run) { await run(); checks.push(name); console.log(`PASS ${name}`); }
 async function waitFor(test, name) {
@@ -94,6 +94,7 @@ async function observe(index, role, credential) {
     try {
       if (role === 'CUSTOMER' || role === 'OTHER_CUSTOMER') {
         const response = await request(index, `/customer/table-session/${credential.session.id}`, { customer: credential.session.customerAccessToken, expected: [200, 410] });
+        assert.equal(response.cacheControl, 'no-store', 'Live customer data must not be cached, including HTTP 410 receipts.');
         observer.state = response.data || response.error.details.receipt;
       } else if (role === 'KITCHEN') observer.state = (await request(index, '/orders', { token: credential })).data;
       else observer.state = (await request(index, '/shifts', { token: credential })).data;

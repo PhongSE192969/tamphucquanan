@@ -44,6 +44,8 @@ export async function apiRequest(path, options = {}) {
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      // Closed-session receipts use HTTP 410, which browsers may otherwise cache.
+      cache: 'no-store',
       signal: options.signal || AbortSignal.timeout(20000),
       headers,
       body: options.body ? JSON.stringify(options.body) : undefined,
